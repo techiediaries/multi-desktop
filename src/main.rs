@@ -1,0 +1,557 @@
+//! Multi-Desktop tray app: global shortcuts, tray icon with the desktop
+//! number, a menu, and a short label on every desktop change.
+#![windows_subsystem = "windows"]
+
+mod icon;
+mod osd;
+
+use mdcore::config::{self, Config};
+use mdcore::desktop::{self, DesktopApi};
+use mdcore::hotkey::{self, Action};
+use mdcore::i18n::I18n;
+use mdcore::winutil::{self, wide};
+use std::cell::RefCell;
+use std::time::{Duration, Instant};
+use windows::core::{w, PCWSTR};
+use windows::Win32::Foundation::*;
+use windows::Win32::System::LibraryLoader::GetModuleHandleW;
+use windows::Win32::System::Threading::CreateMutexW;
+use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey};
+use windows::Win32::UI::Shell::*;
+use windows::Win32::UI::WindowsAndMessaging::*;
+
+const WM_TRAY: u32 = WM_APP + 1;
+const TIMER_POLL: usize = 1;
+const POLL_MS: u32 = 250;
+
+const ID_NEXT: usize = 10;
+const ID_PREV: usize = 11;
+const ID_NEW: usize = 12;
+const ID_REMOVE: usize = 13;
+const ID_PIN: usize = 14;
+const ID_HIDE: usize = 15;
+const ID_SETTINGS: usize = 16;
+const ID_RELOAD: usize = 17;
+const ID_QUIT: usize = 18;
+const ID_GO: usize = 1000;
+const ID_MOVE: usize = 2000;
+
+struct App {
+    hwnd: HWND,
+    cfg: Config,
+    tr: I18n,
+    api: Option<Box<dyn DesktopApi>>,
+    retry_at: Instant,
+    /// Hotkey id N+1 → actions[N].
+    actions: Vec<Action>,
+    /// (index, count, label) last shown, to redraw only on change.
+    shown: Option<(usize, usize, String)>,
+    icon: HICON,
+    tray_added: bool,
+    /// The last app window that had focus (the menu takes focus away).
+    last_window: HWND,
+}
+
+thread_local! {
+    static APP: RefCell<Option<App>> = RefCell::new(None);
+}
+
+/// Runs `f` on the app unless it is already busy (a modal loop re-entered
+/// the window procedure): then the message is simply skipped.
+fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
+    APP.with(|c| c.try_borrow_mut().ok().and_then(|mut a| a.as_mut().map(f)))
+}
+
+fn copy_wide(dst: &mut [u16], s: &str) {
+    let w: Vec<u16> = s.encode_utf16().take(dst.len() - 1).collect();
+    dst[..w.len()].copy_from_slice(&w);
+    dst[w.len()] = 0;
+}
+
+fn short(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        s.to_string()
+    } else {
+        format!("{}…", s.chars().take(max).collect::<String>())
+    }
+}
+
+impl App {
+    fn api(&self) -> Option<&dyn DesktopApi> {
+        self.api.as_deref()
+    }
+
+    fn connect(&mut self) {
+        match desktop::open() {
+            Ok(a) => self.api = Some(a),
+            Err(e) => {
+                winutil::log(&format!("connect: {e:#}"));
+                self.api = None;
+                self.retry_at = Instant::now() + Duration::from_secs(2);
+            }
+        }
+    }
+
+    fn name_of(&self, index: usize, custom: &Option<String>) -> String {
+        custom.clone().unwrap_or_else(|| self.tr.t("desktop.default", &[("n", &(index + 1).to_string())]))
+    }
+
+    // ---- tray ----
+
+    fn nid(&self) -> NOTIFYICONDATAW {
+        NOTIFYICONDATAW {
+            cbSize: std::mem::size_of::<NOTIFYICONDATAW>() as u32,
+            hWnd: self.hwnd,
+            uID: 1,
+            uCallbackMessage: WM_TRAY,
+            ..Default::default()
+        }
+    }
+
+    fn update_tray(&mut self, text: &str, tip: &str, color: u32) {
+        if let Ok(new) = icon::make(text, color, icon::tray_size()) {
+            if !self.icon.0.is_null() {
+                unsafe {
+                    let _ = DestroyIcon(self.icon);
+                }
+            }
+            self.icon = new;
+        }
+        if !self.cfg.show_tray {
+            return self.remove_tray();
+        }
+        let mut nid = self.nid();
+        nid.uFlags = NIF_ICON | NIF_MESSAGE | NIF_TIP;
+        nid.hIcon = self.icon;
+        copy_wide(&mut nid.szTip, tip);
+        unsafe {
+            if self.tray_added {
+                let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+            } else {
+                self.tray_added = Shell_NotifyIconW(NIM_ADD, &nid).as_bool();
+            }
+        }
+    }
+
+    fn remove_tray(&mut self) {
+        if self.tray_added {
+            unsafe {
+                let _ = Shell_NotifyIconW(NIM_DELETE, &self.nid());
+            }
+            self.tray_added = false;
+        }
+    }
+
+    fn balloon(&self, text: &str) {
+        winutil::log(text);
+        if !self.tray_added {
+            return;
+        }
+        let mut nid = self.nid();
+        nid.uFlags = NIF_INFO;
+        nid.dwInfoFlags = NIIF_WARNING;
+        copy_wide(&mut nid.szInfoTitle, &self.tr.t("app.name", &[]));
+        copy_wide(&mut nid.szInfo, text);
+        unsafe {
+            let _ = Shell_NotifyIconW(NIM_MODIFY, &nid);
+        }
+    }
+
+    // ---- settings ----
+
+    fn register_hotkeys(&mut self) {
+        for id in 1..=self.actions.len() {
+            unsafe {
+                let _ = UnregisterHotKey(Some(self.hwnd), id as i32);
+            }
+        }
+        self.actions.clear();
+        let mut failed = Vec::new();
+        for (action, text) in hotkey::bindings(&self.cfg.hotkeys) {
+            let ok = match hotkey::parse(&text) {
+                Ok((mods, vk)) => unsafe {
+                    RegisterHotKey(Some(self.hwnd), self.actions.len() as i32 + 1, mods, vk).is_ok()
+                },
+                Err(e) => {
+                    winutil::log(&format!("hotkey: {e}"));
+                    false
+                }
+            };
+            self.actions.push(if ok { action } else { Action::ToggleTray });
+            if !ok {
+                failed.push(text);
+            }
+        }
+        if !failed.is_empty() {
+            self.balloon(&self.tr.t("msg.hotkeys_failed", &[("list", &failed.join(", "))]));
+        }
+    }
+
+    fn load_settings(&mut self) {
+        let (cfg, err) = Config::load();
+        self.cfg = cfg;
+        self.tr = I18n::new(&self.cfg.language);
+        self.shown = None;
+        self.register_hotkeys();
+        self.poll();
+        if let Some(e) = err {
+            self.balloon(&self.tr.t("msg.config_error", &[("error", &e)]));
+        }
+    }
+
+    // ---- watching ----
+
+    /// Every 250 ms: notices desktop changes made in any way (our shortcuts,
+    /// Win+Ctrl+arrows, Task View, touchpad) and redraws icon and label.
+    fn poll(&mut self) {
+        let fg = winutil::foreground();
+        if fg != self.hwnd && winutil::is_app_window(fg) {
+            self.last_window = fg;
+        }
+        if self.api.is_none() {
+            if Instant::now() < self.retry_at {
+                return;
+            }
+            self.connect();
+        }
+        let Some(api) = self.api() else { return };
+        let state = api.list().and_then(|l| Ok((api.current_index()?, l)));
+        let (index, list) = match state {
+            Ok(s) => s,
+            Err(e) => {
+                // Explorer restarted: the shell objects are gone. Reconnect.
+                winutil::log(&format!("poll: {e:#}"));
+                self.api = None;
+                return;
+            }
+        };
+        let custom = list.get(index).and_then(|d| d.name.clone());
+        let name = self.name_of(index, &custom);
+        let n = (index + 1).to_string();
+        let label = match &custom {
+            Some(c) => self.tr.t("desktop.label", &[("n", &n), ("name", c)]),
+            None => name.clone(),
+        };
+        let now = (index, list.len(), label.clone());
+        if self.shown.as_ref() == Some(&now) {
+            return;
+        }
+        let changed_desktop = self.shown.as_ref().map(|s| s.0 != index).unwrap_or(false);
+        let text = match (self.cfg.tray_style.as_str(), &custom) {
+            ("initial", Some(c)) => c.chars().next().map(|c| c.to_uppercase().to_string()).unwrap_or(n.clone()),
+            _ => n.clone(),
+        };
+        let tip = self.tr.t("tray.tooltip", &[("n", &n), ("count", &list.len().to_string()), ("name", &name)]);
+        let color = self.cfg.color(index);
+        self.update_tray(&text, &tip, color);
+        if changed_desktop && self.cfg.osd {
+            osd::show(&label, color, self.cfg.osd_ms);
+        }
+        self.shown = Some(now);
+    }
+
+    // ---- actions ----
+
+    /// The window a shortcut acts on: the focused one, if it is an app window.
+    fn target_window(&self) -> Option<HWND> {
+        let fg = winutil::foreground();
+        if fg != self.hwnd && winutil::is_app_window(fg) {
+            Some(fg)
+        } else {
+            None
+        }
+    }
+
+    fn switch(&mut self, index: usize, focus: Option<HWND>) {
+        let Some(api) = self.api() else { return };
+        winutil::focus_taskbar();
+        if let Err(e) = api.switch_to(index) {
+            return winutil::log(&format!("switch: {e:#}"));
+        }
+        match focus {
+            Some(h) => unsafe {
+                let _ = SetForegroundWindow(h);
+            },
+            None => winutil::focus_top_window(api),
+        }
+        self.poll();
+    }
+
+    fn neighbor(&self, forward: bool) -> Option<usize> {
+        let api = self.api()?;
+        let (cur, n) = (api.current_index().ok()?, api.count().ok()?);
+        match (forward, self.cfg.wrap) {
+            (true, _) if cur + 1 < n => Some(cur + 1),
+            (true, true) => Some(0),
+            (false, _) if cur > 0 => Some(cur - 1),
+            (false, true) => Some(n - 1),
+            _ => None,
+        }
+    }
+
+    fn move_window(&mut self, hwnd: HWND, index: usize, follow: bool) {
+        let Some(api) = self.api() else { return };
+        if let Err(e) = api.move_window(hwnd, index) {
+            return winutil::log(&format!("move: {e:#}"));
+        }
+        if follow {
+            self.switch(index, Some(hwnd));
+        }
+    }
+
+    fn toggle_pin(&mut self, hwnd: HWND) {
+        let Some(api) = self.api() else { return };
+        let r = api.is_window_pinned(hwnd).and_then(|p| api.set_window_pinned(hwnd, !p));
+        if let Err(e) = r {
+            winutil::log(&format!("pin: {e:#}"));
+        }
+    }
+
+    fn toggle_tray(&mut self) {
+        self.cfg.show_tray = !self.cfg.show_tray;
+        self.cfg.save();
+        self.shown = None;
+        if !self.cfg.show_tray {
+            self.remove_tray();
+        }
+        self.poll();
+    }
+
+    fn run(&mut self, action: Action) {
+        let count = self.api().and_then(|a| a.count().ok()).unwrap_or(0);
+        match action {
+            Action::GoTo(i) if i < count => self.switch(i, None),
+            Action::Next | Action::Prev => {
+                if let Some(i) = self.neighbor(action == Action::Next) {
+                    self.switch(i, None)
+                }
+            }
+            Action::MoveFollow(i) | Action::MoveTo(i) if i < count => {
+                if let Some(h) = self.target_window() {
+                    self.move_window(h, i, matches!(action, Action::MoveFollow(_)))
+                }
+            }
+            Action::MoveNext | Action::MovePrev => {
+                if let (Some(h), Some(i)) = (self.target_window(), self.neighbor(action == Action::MoveNext)) {
+                    self.move_window(h, i, true)
+                }
+            }
+            Action::TogglePin => {
+                if let Some(h) = self.target_window() {
+                    self.toggle_pin(h)
+                }
+            }
+            Action::NewDesktop => {
+                if let Some(i) = self.api().and_then(|a| a.create().ok()) {
+                    self.switch(i, None)
+                }
+            }
+            Action::ToggleTray => self.toggle_tray(),
+            _ => {}
+        }
+    }
+
+    // ---- menu ----
+
+    fn build_menu(&self) -> Option<HMENU> {
+        let api = self.api()?;
+        let list = api.list().ok()?;
+        let cur = api.current_index().ok()?;
+        let add = |m: HMENU, flags: MENU_ITEM_FLAGS, id: usize, text: &str| unsafe {
+            let t = wide(text);
+            let _ = AppendMenuW(m, flags, id, PCWSTR(t.as_ptr()));
+        };
+        let label = |i: usize| format!("&{}  {}", i + 1, self.name_of(i, &list[i].name));
+        unsafe {
+            let m = CreatePopupMenu().ok()?;
+            let title = format!("{} {} — {}", self.tr.t("app.name", &[]), env!("CARGO_PKG_VERSION"), self.name_of(cur, &list[cur].name));
+            add(m, MF_STRING | MF_GRAYED, 0, &title);
+            add(m, MF_SEPARATOR, 0, "");
+
+            let go = CreatePopupMenu().ok()?;
+            for i in 0..list.len() {
+                add(go, if i == cur { MF_STRING | MF_CHECKED } else { MF_STRING }, ID_GO + i, &label(i));
+            }
+            add(m, MF_POPUP, go.0 as usize, &self.tr.t("menu.go_to", &[]));
+            add(m, MF_STRING, ID_NEXT, &self.tr.t("menu.next", &[]));
+            add(m, MF_STRING, ID_PREV, &self.tr.t("menu.prev", &[]));
+            add(m, MF_STRING, ID_NEW, &self.tr.t("menu.new", &[]));
+            add(m, if list.len() < 2 { MF_STRING | MF_GRAYED } else { MF_STRING }, ID_REMOVE, &self.tr.t("menu.remove", &[]));
+            add(m, MF_SEPARATOR, 0, "");
+
+            let w = self.last_window;
+            if !w.0.is_null() && IsWindow(Some(w)).as_bool() {
+                let title = short(&winutil::window_title(w), 32);
+                let on = api.window_desktop(w).ok().flatten();
+                let mv = CreatePopupMenu().ok()?;
+                for i in 0..list.len() {
+                    add(mv, if Some(i) == on { MF_STRING | MF_GRAYED } else { MF_STRING }, ID_MOVE + i, &label(i));
+                }
+                add(m, MF_POPUP, mv.0 as usize, &self.tr.t("menu.move_window", &[("title", &title)]));
+                let pinned = api.is_window_pinned(w).unwrap_or(false);
+                add(m, if pinned { MF_STRING | MF_CHECKED } else { MF_STRING }, ID_PIN, &self.tr.t("menu.pin", &[("title", &title)]));
+            } else {
+                add(m, MF_STRING | MF_GRAYED, 0, &self.tr.t("menu.no_window", &[]));
+            }
+            add(m, MF_SEPARATOR, 0, "");
+            add(m, MF_STRING, ID_HIDE, &self.tr.t("menu.hide_tray", &[("key", &self.cfg.hotkeys.toggle_tray)]));
+            add(m, MF_STRING, ID_SETTINGS, &self.tr.t("menu.open_settings", &[]));
+            add(m, MF_STRING, ID_RELOAD, &self.tr.t("menu.reload", &[]));
+            add(m, MF_SEPARATOR, 0, "");
+            add(m, MF_STRING, ID_QUIT, &self.tr.t("menu.quit", &[]));
+            Some(m)
+        }
+    }
+
+    fn command(&mut self, id: usize) {
+        let w = self.last_window;
+        match id {
+            ID_NEXT => self.run(Action::Next),
+            ID_PREV => self.run(Action::Prev),
+            ID_NEW => self.run(Action::NewDesktop),
+            ID_REMOVE => {
+                if let Some(api) = self.api() {
+                    if let Some(i) = api.current_index().ok() {
+                        let _ = api.remove(i);
+                    }
+                }
+                self.poll();
+            }
+            ID_PIN => self.toggle_pin(w),
+            ID_HIDE => self.toggle_tray(),
+            ID_SETTINGS => unsafe {
+                let p = wide(&config::path().to_string_lossy());
+                ShellExecuteW(None, w!("open"), w!("notepad.exe"), PCWSTR(p.as_ptr()), PCWSTR::null(), SW_SHOWNORMAL);
+            },
+            ID_RELOAD => self.load_settings(),
+            ID_QUIT => unsafe {
+                let _ = DestroyWindow(self.hwnd);
+            },
+            i if (ID_GO..ID_MOVE).contains(&i) => self.switch(i - ID_GO, None),
+            i if i >= ID_MOVE => self.move_window(w, i - ID_MOVE, false),
+            _ => {}
+        }
+    }
+}
+
+fn show_menu(hwnd: HWND) {
+    let Some(Some(menu)) = with_app(|a| a.build_menu()) else { return };
+    let cmd = unsafe {
+        let mut pt = POINT::default();
+        let _ = GetCursorPos(&mut pt);
+        let _ = SetForegroundWindow(hwnd); // so the menu closes on an outside click
+        let c = TrackPopupMenu(menu, TPM_RETURNCMD | TPM_RIGHTBUTTON | TPM_NONOTIFY, pt.x, pt.y, None, hwnd, None);
+        let _ = PostMessageW(Some(hwnd), WM_NULL, WPARAM(0), LPARAM(0));
+        let _ = DestroyMenu(menu);
+        c.0 as usize
+    };
+    if cmd != 0 {
+        with_app(|a| a.command(cmd));
+    }
+}
+
+static mut TASKBAR_CREATED: u32 = 0;
+
+unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
+    match msg {
+        WM_HOTKEY => {
+            with_app(|a| {
+                if let Some(&act) = a.actions.get((wp.0 as usize).wrapping_sub(1)) {
+                    a.run(act)
+                }
+            });
+        }
+        WM_TIMER if wp.0 == TIMER_POLL => {
+            with_app(|a| a.poll());
+        }
+        WM_TRAY => match (lp.0 as u32) & 0xFFFF {
+            WM_LBUTTONUP => {
+                with_app(|a| a.run(Action::Next));
+            }
+            WM_RBUTTONUP => show_menu(hwnd),
+            _ => {}
+        },
+        WM_DESTROY => {
+            with_app(|a| a.remove_tray());
+            PostQuitMessage(0);
+        }
+        m if m == TASKBAR_CREATED && m != 0 => {
+            // Explorer restarted: add the icon again and reconnect.
+            with_app(|a| {
+                a.tray_added = false;
+                a.shown = None;
+                a.api = None;
+                a.retry_at = Instant::now();
+                a.poll();
+            });
+        }
+        _ => return DefWindowProcW(hwnd, msg, wp, lp),
+    }
+    LRESULT(0)
+}
+
+fn main() {
+    unsafe {
+        // One copy at a time.
+        let _mutex = CreateMutexW(None, false, w!("Local\\MultiDesktop.Single"));
+        if GetLastError() == ERROR_ALREADY_EXISTS {
+            return;
+        }
+        let _ = SetProcessDPIAware();
+    }
+    let (cfg, cfg_err) = Config::load();
+    let tr = I18n::new(&cfg.language);
+    if let Err(e) = mdcore::init_com() {
+        winutil::log(&format!("COM: {e:#}"));
+        return;
+    }
+    // Refuse clearly on an unknown Windows build instead of failing later.
+    if let Err(e) = desktop::open() {
+        let msg = wide(&tr.t("msg.unsupported", &[("error", &format!("{e:#}"))]));
+        let title = wide(&tr.t("app.name", &[]));
+        unsafe {
+            MessageBoxW(None, PCWSTR(msg.as_ptr()), PCWSTR(title.as_ptr()), MB_ICONERROR);
+        }
+        return;
+    }
+    unsafe {
+        TASKBAR_CREATED = RegisterWindowMessageW(w!("TaskbarCreated"));
+        let module = GetModuleHandleW(None).expect("module");
+        let class = w!("MultiDesktopMain");
+        let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: module.into(), lpszClassName: class, ..Default::default() };
+        RegisterClassW(&wc);
+        // A hidden top-level window (not message-only: those miss TaskbarCreated).
+        let hwnd = CreateWindowExW(
+            WINDOW_EX_STYLE(0), class, w!("Multi-Desktop"), WS_OVERLAPPED, 0, 0, 0, 0, None, None, Some(module.into()), None,
+        )
+        .expect("window");
+        APP.with(|c| {
+            *c.borrow_mut() = Some(App {
+                hwnd,
+                cfg,
+                tr,
+                api: None,
+                retry_at: Instant::now(),
+                actions: Vec::new(),
+                shown: None,
+                icon: HICON::default(),
+                tray_added: false,
+                last_window: HWND::default(),
+            })
+        });
+        with_app(|a| {
+            a.connect();
+            a.poll();
+            a.register_hotkeys();
+            if let Some(e) = cfg_err {
+                a.balloon(&a.tr.t("msg.config_error", &[("error", &e)]));
+            }
+        });
+        SetTimer(Some(hwnd), TIMER_POLL, POLL_MS, None);
+        let mut msg = MSG::default();
+        while GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}

@@ -1,0 +1,15 @@
+# Changelog
+
+## [0.1.0] - 2026-12-16
+
+First prototype (PLAN.md P0 + P1, and the on-screen label from P2).
+
+### Added
+- Windows 10 virtual desktop layer behind one `DesktopApi` interface, ready for a Windows 11 version: list, switch, create, remove, rename, move any window, pin to all desktops.
+- `mdesk spike` checks every call on the PC; passed on build 19045.
+- Tray app: desktop number in a colored tray icon, tooltip, right-click menu, left click = next desktop. The icon can be hidden (Win+Alt+I).
+- Shortcuts: go to desktop N, move the window and follow, previous/next with wrap-around, pin, new desktop. AZERTY-safe defaults.
+- Short on-screen label with the desktop name on every change, however it was made.
+- Settings in `%APPDATA%\multi-desktop\config.json`; texts in English and French, system language by default.
+- Reconnects by itself when Explorer restarts.
+- `mdesk` command line.

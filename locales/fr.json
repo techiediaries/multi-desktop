@@ -1,0 +1,21 @@
+{
+  "app.name": "Multi-Desktop",
+  "desktop.default": "Bureau {n}",
+  "desktop.label": "{n} · {name}",
+  "tray.tooltip": "Bureau {n} sur {count} : {name}",
+  "menu.go_to": "Aller au bureau",
+  "menu.next": "Bureau suivant",
+  "menu.prev": "Bureau précédent",
+  "menu.new": "Nouveau bureau",
+  "menu.remove": "Supprimer ce bureau",
+  "menu.move_window": "Déplacer « {title} » vers",
+  "menu.pin": "Afficher « {title} » sur tous les bureaux",
+  "menu.no_window": "(aucune fenêtre choisie)",
+  "menu.hide_tray": "Masquer cette icône ({key} la fait revenir)",
+  "menu.open_settings": "Ouvrir le fichier de réglages",
+  "menu.reload": "Recharger les réglages",
+  "menu.quit": "Quitter",
+  "msg.hotkeys_failed": "Ces raccourcis sont déjà pris par un autre programme : {list}",
+  "msg.config_error": "Le fichier de réglages contient une erreur, les valeurs par défaut sont utilisées : {error}",
+  "msg.unsupported": "Multi-Desktop ne peut pas fonctionner ici : {error}"
+}

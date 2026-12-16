@@ -1,0 +1,68 @@
+# Multi-Desktop
+
+Adds what Windows 10's virtual desktops leave out: shortcuts to go to desktop N, move a window and follow it, the desktop number in the tray, and a short on-screen label on each switch. It drives **Windows' own desktops** (the ones Task View shows), not imitations. The full plan is in [PLAN.md](PLAN.md).
+
+Prototype **0.1.0**: PLAN.md phases P0 and P1, plus the on-screen label. Windows 10 2004–22H2 (builds 19041–19045).
+
+## Run
+
+```
+cargo build --release
+target\release\multi-desktop.exe     # tray app (one copy at a time)
+target\release\mdesk.exe help        # command line
+```
+
+To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startup`.
+
+## Shortcuts (defaults)
+
+| Shortcut | Action |
+|---|---|
+| Ctrl+Win+Alt+1…9 | Go to desktop N |
+| Ctrl+Win+Alt+Shift+1…9 | Move the active window to desktop N and follow it |
+| Win+Alt+← / → | Previous / next desktop (wraps around) |
+| Win+Alt+Shift+← / → | Move the active window to the previous / next desktop and follow it |
+| Win+Alt+P | Show the active window on all desktops (again: undo) |
+| Win+Alt+N | New desktop |
+| Win+Alt+I | Hide / show the tray icon |
+
+Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 is taken by Windows. `mdesk hotkeys` shows which shortcuts are free on a PC.
+
+Tray icon: left click = next desktop, right click = menu (go to, move or pin the last active window, new, remove, hide icon, settings, quit).
+
+## Settings
+
+`%APPDATA%\multi-desktop\config.json`, made on first start. Edit it, then **Reload settings** in the menu. A missing key takes its default.
+
+| Key | Default | Meaning |
+|---|---|---|
+| `language` | `"auto"` | `auto` = the Windows display language; or `en`, `fr` |
+| `show_tray` | `true` | Tray icon shown |
+| `tray_style` | `"number"` | `number`, or `initial` (first letter of the desktop's name) |
+| `wrap` | `true` | Next on the last desktop goes to the first |
+| `osd`, `osd_ms` | `true`, `900` | On-screen label and how long it stays (ms) |
+| `colors` | 8 colors | Tray icon and label color per desktop, repeating |
+| `hotkeys.*` | see above | `{n}` = 1…9; `""` turns a shortcut off |
+
+Errors go to `%APPDATA%\multi-desktop\log.txt`.
+
+## Command line
+
+```
+mdesk list | current | go N | next | prev | new | remove [N] | rename N NAME
+mdesk windows                 app windows and their desktop
+mdesk move N [HWND]           move a window to desktop N
+mdesk pin [HWND]              show a window on all desktops (again: unpin)
+mdesk spike [--full]          check the Windows API on this PC
+mdesk hotkeys                 check which shortcuts are free
+```
+
+## How it works
+
+- `src/desktop/` — one interface, `DesktopApi`, for every Windows version. `win10.rs` uses the shell's own (undocumented) virtual desktop interfaces; `open()` picks the implementation from the build number, so Windows 11 is a second file later.
+- `src/main.rs` — tray app: a hidden window for shortcuts, tray and menu; a 250 ms check notices desktop changes made any way (shortcuts, Win+Ctrl+arrows, Task View, touchpad) and reconnects if Explorer restarts.
+- `src/osd.rs`, `src/icon.rs` — the label and the tray icon, drawn at run time.
+- `src/i18n.rs`, `locales/*.json` — texts by key; adding a language = one JSON file and one line.
+- `src/bin/mdesk.rs` — command line.
+
+`cargo test` runs the unit tests (shortcut parsing, every language has every key).

@@ -1,0 +1,21 @@
+{
+  "app.name": "Multi-Desktop",
+  "desktop.default": "Desktop {n}",
+  "desktop.label": "{n} · {name}",
+  "tray.tooltip": "Desktop {n} of {count}: {name}",
+  "menu.go_to": "Go to",
+  "menu.next": "Next desktop",
+  "menu.prev": "Previous desktop",
+  "menu.new": "New desktop",
+  "menu.remove": "Remove this desktop",
+  "menu.move_window": "Move \"{title}\" to",
+  "menu.pin": "Show \"{title}\" on all desktops",
+  "menu.no_window": "(no window selected)",
+  "menu.hide_tray": "Hide this icon ({key} brings it back)",
+  "menu.open_settings": "Open settings file",
+  "menu.reload": "Reload settings",
+  "menu.quit": "Quit",
+  "msg.hotkeys_failed": "These shortcuts are already used by another program: {list}",
+  "msg.config_error": "The settings file has an error, defaults are used: {error}",
+  "msg.unsupported": "Multi-Desktop cannot run here: {error}"
+}
