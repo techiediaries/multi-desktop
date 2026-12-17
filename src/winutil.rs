@@ -146,20 +146,65 @@ pub fn log(msg: &str) {
     }
 }
 
+fn known_folder(id: &GUID) -> Option<PathBuf> {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+    unsafe {
+        let p = SHGetKnownFolderPath(id, KF_FLAG_DEFAULT, None).ok()?;
+        let s = p.to_string().unwrap_or_default();
+        CoTaskMemFree(Some(p.0 as *const c_void));
+        Some(PathBuf::from(s))
+    }
+}
+
 /// The user's Desktop folder (follows a OneDrive or other redirection).
 pub fn desktop_dir() -> PathBuf {
-    use windows::Win32::System::Com::CoTaskMemFree;
-    use windows::Win32::UI::Shell::{FOLDERID_Desktop, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
-    unsafe {
-        match SHGetKnownFolderPath(&FOLDERID_Desktop, KF_FLAG_DEFAULT, None) {
-            Ok(p) => {
-                let s = p.to_string().unwrap_or_default();
-                CoTaskMemFree(Some(p.0 as *const c_void));
-                PathBuf::from(s)
-            }
-            Err(_) => std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Desktop"),
+    known_folder(&windows::Win32::UI::Shell::FOLDERID_Desktop).unwrap_or_else(|| {
+        std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Desktop")
+    })
+}
+
+/// The shortcut that starts the app with Windows.
+pub fn startup_link() -> PathBuf {
+    known_folder(&windows::Win32::UI::Shell::FOLDERID_Startup).unwrap_or_default().join("Multi-Desktop.lnk")
+}
+
+pub fn startup_enabled() -> bool {
+    startup_link().exists()
+}
+
+/// Adds or removes the Startup shortcut to `exe` (the tray app).
+/// COM must be initialized on this thread.
+pub fn set_startup(on: bool, exe: &std::path::Path) -> anyhow::Result<()> {
+    let link = startup_link();
+    if !on {
+        if link.exists() {
+            std::fs::remove_file(&link)?;
         }
+        return Ok(());
     }
+    write_shortcut(&link, exe)
+}
+
+/// Writes a .lnk at `link` that starts `exe` in its own folder.
+pub fn write_shortcut(link: &std::path::Path, exe: &std::path::Path) -> anyhow::Result<()> {
+    use windows::core::Interface;
+    use windows::Win32::System::Com::{CoCreateInstance, IPersistFile, CLSCTX_INPROC_SERVER};
+    use windows::Win32::UI::Shell::{IShellLinkW, ShellLink};
+    let (target, dir, lnk) = (
+        wide(&exe.to_string_lossy()),
+        wide(&exe.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default()),
+        wide(&link.to_string_lossy()),
+    );
+    let desc = wide("Multi-Desktop: virtual desktop shortcuts and groups");
+    unsafe {
+        let sl: IShellLinkW = CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER)?;
+        sl.SetPath(PCWSTR(target.as_ptr()))?;
+        sl.SetWorkingDirectory(PCWSTR(dir.as_ptr()))?;
+        sl.SetDescription(PCWSTR(desc.as_ptr()))?;
+        sl.cast::<IPersistFile>()?.Save(PCWSTR(lnk.as_ptr()), true)?;
+    }
+    Ok(())
 }
 
 /// Root of the shortcut groups: the setting, or `Desktop\Groups`.
@@ -168,5 +213,50 @@ pub fn groups_root(setting: &str) -> PathBuf {
         desktop_dir().join("Groups")
     } else {
         PathBuf::from(setting.trim())
+    }
+}
+
+// ---- talking to the running tray app ----
+
+pub const TRAY_CLASS: &str = "MultiDesktopMain";
+/// Re-read config.json.
+pub const WM_MD_RELOAD: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 3;
+/// Release all shortcuts for a while (the settings window records one).
+pub const WM_MD_PAUSE: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 4;
+/// Take the shortcuts back.
+pub const WM_MD_RESUME: u32 = windows::Win32::UI::WindowsAndMessaging::WM_APP + 5;
+
+pub fn tray_window() -> Option<HWND> {
+    let class = wide(TRAY_CLASS);
+    unsafe { FindWindowW(PCWSTR(class.as_ptr()), PCWSTR::null()).ok().filter(|h| !h.0.is_null()) }
+}
+
+/// Sends one of the WM_MD_* messages; false when the tray app is not running.
+pub fn tell_tray(msg: u32) -> bool {
+    use windows::Win32::Foundation::WPARAM;
+    use windows::Win32::UI::WindowsAndMessaging::PostMessageW;
+    match tray_window() {
+        Some(h) => unsafe { PostMessageW(Some(h), msg, WPARAM(0), LPARAM(0)).is_ok() },
+        None => false,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn writes_a_shortcut_that_points_at_the_exe() {
+        crate::init_com().unwrap();
+        let dir = std::env::temp_dir().join(format!("mdesk-lnk-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let link = dir.join("Test.lnk");
+        let exe = std::env::current_exe().unwrap();
+        write_shortcut(&link, &exe).unwrap();
+        let bytes = std::fs::read(&link).unwrap();
+        assert_eq!(&bytes[..4], &[0x4C, 0, 0, 0], "not a .lnk file");
+        let target: Vec<u8> = exe.file_name().unwrap().to_string_lossy().bytes().collect();
+        assert!(bytes.windows(target.len()).any(|w| w == target.as_slice()), "target missing");
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

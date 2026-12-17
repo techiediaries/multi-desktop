@@ -5,9 +5,10 @@
 mod groups_menu;
 mod icon;
 mod osd;
+mod settings;
 
 use groups_menu::GroupsMenu;
-use mdcore::config::{self, Config};
+use mdcore::config::Config;
 use mdcore::desktop::{self, DesktopApi};
 use mdcore::hotkey::{self, Action};
 use mdcore::i18n::I18n;
@@ -26,6 +27,8 @@ const WM_TRAY: u32 = WM_APP + 1;
 /// Posted by the groups shortcut, so the menu opens outside the hotkey handler.
 const WM_SHOW_GROUPS: u32 = WM_APP + 2;
 const TIMER_POLL: usize = 1;
+/// Safety net: shortcuts paused by the settings window come back after 60 s.
+const TIMER_RESUME: usize = 2;
 const POLL_MS: u32 = 250;
 
 const ID_NEXT: usize = 10;
@@ -35,7 +38,6 @@ const ID_REMOVE: usize = 13;
 const ID_PIN: usize = 14;
 const ID_HIDE: usize = 15;
 const ID_SETTINGS: usize = 16;
-const ID_RELOAD: usize = 17;
 const ID_QUIT: usize = 18;
 const ID_GO: usize = 1000;
 const ID_MOVE: usize = 2000;
@@ -166,13 +168,17 @@ impl App {
 
     // ---- settings ----
 
-    fn register_hotkeys(&mut self) {
+    fn unregister_hotkeys(&mut self) {
         for id in 1..=self.actions.len() {
             unsafe {
                 let _ = UnregisterHotKey(Some(self.hwnd), id as i32);
             }
         }
         self.actions.clear();
+    }
+
+    fn register_hotkeys(&mut self) {
+        self.unregister_hotkeys();
         let mut failed = Vec::new();
         for (action, text) in hotkey::bindings(&self.cfg.hotkeys) {
             let ok = match hotkey::parse(&text) {
@@ -418,8 +424,7 @@ impl App {
             }
             add(m, MF_SEPARATOR, 0, "");
             add(m, MF_STRING, ID_HIDE, &self.tr.t("menu.hide_tray", &[("key", &self.cfg.hotkeys.toggle_tray)]));
-            add(m, MF_STRING, ID_SETTINGS, &self.tr.t("menu.open_settings", &[]));
-            add(m, MF_STRING, ID_RELOAD, &self.tr.t("menu.reload", &[]));
+            add(m, MF_STRING, ID_SETTINGS, &self.tr.t("menu.settings", &[]));
             add(m, MF_SEPARATOR, 0, "");
             add(m, MF_STRING, ID_QUIT, &self.tr.t("menu.quit", &[]));
             Some(m)
@@ -442,11 +447,7 @@ impl App {
             }
             ID_PIN => self.toggle_pin(w),
             ID_HIDE => self.toggle_tray(),
-            ID_SETTINGS => unsafe {
-                let p = wide(&config::path().to_string_lossy());
-                ShellExecuteW(None, w!("open"), w!("notepad.exe"), PCWSTR(p.as_ptr()), PCWSTR::null(), SW_SHOWNORMAL);
-            },
-            ID_RELOAD => self.load_settings(),
+            ID_SETTINGS => open_settings(),
             ID_QUIT => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },
@@ -458,6 +459,15 @@ impl App {
                 }
             }
             _ => {}
+        }
+    }
+}
+
+/// The settings window is this program with `--settings`, in its own process.
+fn open_settings() {
+    if let Ok(exe) = std::env::current_exe() {
+        if let Err(e) = std::process::Command::new(exe).arg("--settings").spawn() {
+            winutil::log(&format!("settings: {e}"));
         }
     }
 }
@@ -511,6 +521,21 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             _ => {}
         },
         WM_SHOW_GROUPS => show_menu(hwnd, true),
+        winutil::WM_MD_RELOAD => {
+            with_app(|a| a.load_settings());
+        }
+        winutil::WM_MD_PAUSE => {
+            with_app(|a| a.unregister_hotkeys());
+            SetTimer(Some(hwnd), TIMER_RESUME, 60_000, None);
+        }
+        winutil::WM_MD_RESUME => {
+            let _ = KillTimer(Some(hwnd), TIMER_RESUME);
+            with_app(|a| a.register_hotkeys());
+        }
+        WM_TIMER if wp.0 == TIMER_RESUME => {
+            let _ = KillTimer(Some(hwnd), TIMER_RESUME);
+            with_app(|a| a.register_hotkeys());
+        }
         WM_DESTROY => {
             with_app(|a| a.remove_tray());
             PostQuitMessage(0);
@@ -531,6 +556,11 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
 }
 
 fn main() {
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--settings") {
+        let section = args.iter().position(|a| a == "--section").and_then(|i| args.get(i + 1)).cloned();
+        return settings::run(section);
+    }
     unsafe {
         // One copy at a time.
         let _mutex = CreateMutexW(None, false, w!("Local\\MultiDesktop.Single"));
@@ -557,7 +587,7 @@ fn main() {
     unsafe {
         TASKBAR_CREATED = RegisterWindowMessageW(w!("TaskbarCreated"));
         let module = GetModuleHandleW(None).expect("module");
-        let class = w!("MultiDesktopMain");
+        let class = w!("MultiDesktopMain"); // = winutil::TRAY_CLASS
         let wc = WNDCLASSW { lpfnWndProc: Some(wndproc), hInstance: module.into(), lpszClassName: class, ..Default::default() };
         RegisterClassW(&wc);
         // A hidden top-level window (not message-only: those miss TaskbarCreated).

@@ -20,6 +20,7 @@ const HELP: &str = "mdesk — Multi-Desktop command line
   mdesk pin [HWND]           show a window on all desktops (again: unpin)
   mdesk spike [--full]       check the Windows API on this PC
   mdesk hotkeys              check which shortcuts can be registered
+  mdesk settings             open the settings window
   mdesk version";
 
 fn main() {
@@ -60,6 +61,11 @@ fn run() -> Result<()> {
             return Ok(());
         }
         "hotkeys" => return hotkeys(),
+        "settings" => {
+            let exe = std::env::current_exe()?.with_file_name("multi-desktop.exe");
+            std::process::Command::new(&exe).arg("--settings").spawn().with_context(|| format!("cannot start {}", exe.display()))?;
+            return Ok(());
+        }
         _ => {}
     }
     mdcore::init_com()?;

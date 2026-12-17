@@ -16,6 +16,11 @@ pub struct I18n {
     fallback: HashMap<String, String>,
 }
 
+/// Language codes that have a file.
+pub fn available() -> Vec<&'static str> {
+    LOCALES.iter().map(|(c, _)| *c).collect()
+}
+
 /// "fr" from the Windows display language (fr-FR, fr-MA…).
 pub fn system_language() -> String {
     let mut buf = [0u16; 85];
@@ -39,6 +44,13 @@ impl I18n {
             fallback: parse(LOCALES[0].1),
             lang,
         }
+    }
+
+    /// Every text in this language (English where missing), for the settings page.
+    pub fn all(&self) -> HashMap<String, String> {
+        let mut m = self.fallback.clone();
+        m.extend(self.texts.clone());
+        m
     }
 
     /// Text for `key`, with `{name}` placeholders filled from `args`.

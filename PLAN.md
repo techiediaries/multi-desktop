@@ -10,6 +10,7 @@ Changes from this plan in the prototype:
 - Desktop changes are noticed by a 250 ms check, not by the shell's event interface (simpler; catches every kind of switch).
 - `mdesk` calls the desktop API directly, not through the running app.
 - Shortcuts avoid Ctrl+Alt (AltGr on AZERTY) and Win+Alt+digits (taken by Windows).
+- P4 settings window done early (0.3.0, owner 2026-12-17), with wry + tao instead of full Tauri: same WebView2, much less weight.
 
 ---
 

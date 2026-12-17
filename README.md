@@ -29,7 +29,7 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 
 Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 is taken by Windows. `mdesk hotkeys` shows which shortcuts are free on a PC.
 
-Tray icon: left click = next desktop, right click = menu (go to, move or pin the last active window, new, remove, hide icon, settings, quit).
+Tray icon: left click = next desktop, right click = menu (shortcut groups, go to, move or pin the last active window, new, remove, hide icon, settings, quit).
 
 ## Shortcut groups
 
@@ -37,7 +37,9 @@ Put folders, subfolders and shortcuts in `Desktop\Groups` (made on first use; se
 
 ## Settings
 
-`%APPDATA%\multi-desktop\config.json`, made on first start. Edit it, then **Reload settings** in the menu. A missing key takes its default.
+**Settings…** in the tray menu (or `mdesk settings`, or `multi-desktop.exe --settings [--section shortcuts]`) opens the settings window: language, start with Windows, tray icon and colors, the label, every shortcut (click ⏺ and press the keys; it says if a shortcut is free, in use, taken by another program or used twice), desktop names, the groups folder. **Save** applies the changes at once.
+
+Everything is kept in `%APPDATA%\multi-desktop\config.json`, which can also be edited by hand (then Save in the window, or restart the app). A missing key takes its default.
 
 | Key | Default | Meaning |
 |---|---|---|
@@ -69,6 +71,7 @@ mdesk hotkeys                 check which shortcuts are free
 - `src/main.rs` — tray app: a hidden window for shortcuts, tray and menu; a 250 ms check notices desktop changes made any way (shortcuts, Win+Ctrl+arrows, Task View, touchpad) and reconnects if Explorer restarts.
 - `src/osd.rs`, `src/icon.rs` — the label and the tray icon, drawn at run time.
 - `src/groups.rs`, `src/groups_menu.rs` — the shortcut groups: reading the folders, and the cascading menu.
+- `src/settings.rs`, `src/settings_ui.html` — the settings window: an HTML page in WebView2 (wry + tao, no Tauri), talking to Rust by messages; it tells the running tray app to reload, and to release its shortcuts while one is being recorded.
 - `src/i18n.rs`, `locales/*.json` — texts by key; adding a language = one JSON file and one line.
 - `src/bin/mdesk.rs` — command line.
 

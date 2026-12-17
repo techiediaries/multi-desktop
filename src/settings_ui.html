@@ -1,0 +1,435 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root {
+    --bg: #f3f3f3; --card: #ffffff; --text: #1b1b1b; --muted: #5f5f5f; --line: #e5e5e5;
+    --accent: #2563eb; --accent-text: #ffffff; --hover: #ebebeb; --ok: #15803d; --warn: #b45309; --bad: #b91c1c;
+    --radius: 8px;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #202020; --card: #2b2b2b; --text: #f3f3f3; --muted: #b5b5b5; --line: #3a3a3a;
+      --accent: #60a5fa; --accent-text: #0b1b33; --hover: #343434; --ok: #4ade80; --warn: #fbbf24; --bad: #f87171;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+    background: var(--bg); color: var(--text);
+    display: grid; grid-template-columns: 210px 1fr; overflow: hidden;
+  }
+  nav { padding: 18px 10px; border-inline-end: 1px solid var(--line); overflow-y: auto; }
+  nav h1 { font-size: 15px; font-weight: 600; margin: 0 12px 16px; }
+  nav button {
+    display: block; width: 100%; text-align: start; border: 0; background: none; color: inherit;
+    font: inherit; padding: 8px 12px; border-radius: 6px; cursor: pointer; margin-block-end: 2px;
+    border-inline-start: 3px solid transparent;
+  }
+  nav button:hover { background: var(--hover); }
+  nav button[aria-current="true"] { background: var(--hover); border-inline-start-color: var(--accent); font-weight: 600; }
+  main { overflow-y: auto; padding: 24px 32px 96px; }
+  h2 { font-size: 22px; font-weight: 600; margin: 0 0 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); margin-block-end: 10px; }
+  .row { display: flex; align-items: center; gap: 16px; padding: 14px 18px; border-block-end: 1px solid var(--line); }
+  .row:last-child { border-block-end: 0; }
+  .row .text { flex: 1; min-width: 0; }
+  .row .hint { color: var(--muted); font-size: 12.5px; }
+  .note { color: var(--muted); margin: 0 0 14px; }
+  .warnbox { background: color-mix(in srgb, var(--warn) 15%, transparent); color: var(--text); padding: 10px 14px; border-radius: var(--radius); margin-block-end: 14px; }
+  input[type=text], input[type=number], select {
+    font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 10px; min-width: 0;
+  }
+  input[type=text]:focus, input[type=number]:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  input[type=number] { width: 110px; }
+  .wide { width: 100%; }
+  button.btn {
+    font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line);
+    border-radius: 6px; padding: 6px 12px; cursor: pointer; white-space: nowrap;
+  }
+  button.btn:hover { background: var(--hover); }
+  button.btn:disabled { opacity: .45; cursor: default; }
+  button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
+  button.primary:hover { filter: brightness(1.08); background: var(--accent); }
+  /* switch */
+  .switch { position: relative; width: 40px; height: 20px; flex: none; }
+  .switch input { opacity: 0; width: 100%; height: 100%; margin: 0; position: absolute; cursor: pointer; z-index: 1; }
+  .switch span { position: absolute; inset: 0; border-radius: 10px; border: 1px solid var(--muted); transition: .15s; }
+  .switch span::after { content: ""; position: absolute; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); top: 3px; inset-inline-start: 4px; transition: .15s; }
+  .switch input:checked + span { background: var(--accent); border-color: var(--accent); }
+  .switch input:checked + span::after { background: var(--accent-text); inset-inline-start: 23px; }
+  .switch input:focus-visible + span { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* shortcuts */
+  .row .text { min-width: 170px; }
+  .keys { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; justify-content: flex-end; }
+  .keys input { width: 200px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  .keys input.recording { outline: 2px solid var(--warn); }
+  .status { font-size: 12.5px; }
+  .status.ok { color: var(--ok); } .status.ours { color: var(--muted); } .status.taken, .status.invalid, .status.dup { color: var(--bad); }
+  /* colors */
+  .colors { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  .swatch { position: relative; }
+  .swatch input { width: 38px; height: 32px; border: 1px solid var(--line); border-radius: 6px; padding: 2px; background: var(--bg); cursor: pointer; }
+  .swatch b { position: absolute; inset-inline-end: -6px; top: -6px; font-size: 11px; width: 16px; height: 16px; border-radius: 50%; background: var(--bad); color: #fff; display: none; place-items: center; cursor: pointer; font-weight: 400; }
+  .swatch:hover b { display: grid; }
+  .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
+  .current { font-size: 12px; color: var(--accent); margin-inline-start: 6px; }
+  code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; word-break: break-all; }
+  /* save bar */
+  #bar {
+    position: fixed; inset-inline-start: 210px; inset-inline-end: 0; bottom: 0; display: flex; gap: 10px; align-items: center;
+    padding: 12px 32px; background: var(--card); border-top: 1px solid var(--line);
+  }
+  #bar[hidden] { display: none; }
+  #bar .text { flex: 1; font-weight: 600; }
+  #toast { position: fixed; bottom: 18px; inset-inline-end: 24px; background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 6px; opacity: 0; transition: opacity .2s; pointer-events: none; }
+  #toast.show { opacity: 1; }
+</style>
+</head>
+<body>
+<nav id="nav"></nav>
+<main id="main"></main>
+<div id="bar" hidden></div>
+<div id="toast"></div>
+<script>
+"use strict";
+// ---- bridge to Rust ----
+const pending = new Map();
+let seq = 0;
+function call(cmd, args = {}) {
+  return new Promise((resolve, reject) => {
+    const id = ++seq;
+    pending.set(id, { resolve, reject });
+    window.ipc.postMessage(JSON.stringify({ id, cmd, args }));
+  });
+}
+window.__reply = (r) => {
+  const p = pending.get(r.id);
+  if (!p) return;
+  pending.delete(r.id);
+  r.ok ? p.resolve(r.data) : p.reject(new Error(r.error));
+};
+
+// ---- state ----
+let S = null;          // what "load" returned
+let cfg = null;        // working copy of the settings
+let savedJson = "";    // last saved settings, to know if there are changes
+let section = "general";
+let statuses = {};     // shortcut key -> status from Rust
+let recording = null;  // shortcut key being recorded
+
+const SECTIONS = ["general", "tray", "shortcuts", "desktops", "groups", "about"];
+const ACTIONS = ["go_to", "move_follow", "move_to", "next", "prev", "move_next", "move_prev", "pin", "new_desktop", "toggle_tray", "groups"];
+const PER_DESKTOP = new Set(["go_to", "move_follow", "move_to"]);
+const LANG_NAMES = { en: "English", fr: "Français", ar: "العربية", es: "Español" };
+const RTL = new Set(["ar"]);
+
+const t = (k, a = {}) => {
+  let s = (S && S.texts[k]) || k;
+  for (const [x, y] of Object.entries(a)) s = s.split("{" + x + "}").join(y);
+  return s;
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const $ = (sel) => document.querySelector(sel);
+
+function toast(text) {
+  const el = $("#toast");
+  el.textContent = text;
+  el.classList.add("show");
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => el.classList.remove("show"), 1800);
+}
+function fail(e) { toast("⚠ " + (e && e.message || e)); }
+
+// ---- shortcut text <-> display ----
+const PRETTY = { ctrl: "Ctrl", win: "Win", alt: "Alt", shift: "Shift", left: "←", right: "→", up: "↑", down: "↓", space: "Space", enter: "Enter", tab: "Tab", home: "Home", end: "End", pageup: "PageUp", pagedown: "PageDown" };
+function pretty(s) {
+  if (!s) return "";
+  return s.split("+").map((p) => {
+    p = p.trim().toLowerCase();
+    if (p === "{n}") return "1…9";
+    return PRETTY[p] || p.toUpperCase();
+  }).join("+");
+}
+const BACK = { "←": "left", "→": "right", "↑": "up", "↓": "down", "1…9": "{n}" };
+function raw(s) {
+  return s.split("+").map((p) => p.trim()).filter(Boolean).map((p) => BACK[p] || p.toLowerCase()).join("+");
+}
+// Same combination whatever the order of the modifiers.
+function norm(s) {
+  const parts = s.toLowerCase().split("+").map((p) => p.trim());
+  const key = parts.pop();
+  return [...parts.sort(), key].join("+");
+}
+function keyFromEvent(e) {
+  const c = e.code;
+  let m;
+  if ((m = c.match(/^Digit(\d)$/)) || (m = c.match(/^Numpad(\d)$/))) return m[1];
+  if ((m = c.match(/^Key([A-Z])$/))) return m[1].toLowerCase();
+  if ((m = c.match(/^F(\d{1,2})$/))) return "f" + m[1];
+  const map = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down", Space: "space", Enter: "enter", Tab: "tab", Home: "home", End: "end", PageUp: "pageup", PageDown: "pagedown" };
+  return map[c] || null;
+}
+
+// ---- rendering ----
+function dirty() { return JSON.stringify(cfg) !== savedJson; }
+
+function renderNav() {
+  $("#nav").innerHTML = `<h1>${esc(t("app.name"))}</h1>` + SECTIONS.map((s) =>
+    `<button data-nav="${s}" aria-current="${s === section}">${esc(t("nav." + s))}</button>`).join("");
+}
+
+function renderBar() {
+  const bar = $("#bar");
+  bar.hidden = !dirty();
+  bar.innerHTML = `<span class="text">${esc(t("save.unsaved"))}</span>
+    <button class="btn" data-act="discard">${esc(t("save.discard"))}</button>
+    <button class="btn primary" data-act="save">${esc(t("save.save"))}</button>`;
+}
+
+const sw = (bind, on) => `<label class="switch"><input type="checkbox" data-bind="${bind}" ${on ? "checked" : ""}><span></span></label>`;
+const row = (title, hint, control) => `<div class="row"><div class="text"><div>${esc(title)}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>${control}</div>`;
+
+const VIEWS = {
+  general() {
+    const auto = t("general.language_auto", { lang: LANG_NAMES[S.systemLang] || S.systemLang });
+    const opts = [`<option value="auto">${esc(auto)}</option>`].concat(S.langs.map((l) =>
+      `<option value="${l}" ${cfg.language === l ? "selected" : ""}>${esc(LANG_NAMES[l] || l)}</option>`));
+    return `<div class="card">
+      ${row(t("general.language"), "", `<select data-bind="language">${opts.join("")}</select>`)}
+      ${row(t("general.startup"), esc(t("general.startup_hint")), `<label class="switch"><input type="checkbox" data-act="startup" ${S.startup ? "checked" : ""}><span></span></label>`)}
+      ${row(t("general.wrap"), esc(t("general.wrap_hint")), sw("wrap", cfg.wrap))}
+    </div>`;
+  },
+  tray() {
+    const colors = cfg.colors.map((c, i) => `<span class="swatch"><input type="color" value="${esc(c)}" data-color="${i}" title="${i + 1}"><b data-delcolor="${i}" title="✕">✕</b></span>`).join("");
+    return `<div class="card">
+      ${row(t("tray.show"), esc(t("tray.show_hint", { key: pretty(cfg.hotkeys.toggle_tray) || "—" })), sw("show_tray", cfg.show_tray))}
+      ${row(t("tray.style"), "", `<select data-bind="tray_style">
+          <option value="number" ${cfg.tray_style === "number" ? "selected" : ""}>${esc(t("tray.style_number"))}</option>
+          <option value="initial" ${cfg.tray_style === "initial" ? "selected" : ""}>${esc(t("tray.style_initial"))}</option></select>`)}
+      <div class="row"><div class="text"><div>${esc(t("tray.colors"))}</div><div class="hint">${esc(t("tray.colors_hint"))}</div></div>
+        <div class="colors">${colors}<button class="btn" data-act="addcolor">+</button></div></div>
+    </div>
+    <div class="card">
+      ${row(t("label.show"), "", sw("osd", cfg.osd))}
+      ${row(t("label.ms"), "", `<input type="number" min="200" max="10000" step="100" data-bind="osd_ms" value="${cfg.osd_ms}">`)}
+    </div>`;
+  },
+  shortcuts() {
+    const rows = ACTIONS.map((k) => {
+      const st = statusText(k);
+      return `<div class="row"><div class="text"><div>${esc(t("action." + k))}</div><div class="status ${st.cls}" data-status="${k}">${esc(st.text)}</div></div>
+        <div class="keys">
+          <input type="text" data-key="${k}" value="${esc(recording === k ? t("shortcuts.recording") : pretty(cfg.hotkeys[k]))}" placeholder="${esc(t("shortcuts.off"))}" ${recording === k ? 'class="recording" readonly' : ""} spellcheck="false">
+          <button class="btn" data-record="${k}" title="${esc(t("shortcuts.record"))}">${recording === k ? "■" : "⏺"}</button>
+          <button class="btn" data-off="${k}" title="${esc(t("shortcuts.clear"))}" ${cfg.hotkeys[k] ? "" : "disabled"}>✕</button>
+          <button class="btn" data-default="${k}" title="${esc(t("shortcuts.reset"))}" ${cfg.hotkeys[k] === S.defaults.hotkeys[k] ? "disabled" : ""}>↺</button>
+        </div></div>`;
+    }).join("");
+    return `<p class="note">${esc(t("shortcuts.hint"))}</p>
+      ${S.trayRunning ? "" : `<div class="warnbox">${esc(t("shortcuts.tray_off"))}</div>`}
+      <div class="card">${rows}</div>`;
+  },
+  desktops() {
+    const list = S.desktops.map((d) => `<div class="row">
+        <span class="num" style="background:${esc(cfg.colors[(d.n - 1) % Math.max(cfg.colors.length, 1)] || "#2563eb")}">${d.n}</span>
+        <div class="text"><input type="text" class="wide" data-rename="${d.n}" value="${esc(d.name || "")}" placeholder="${esc(t("desktop.default", { n: d.n }))}"></div>
+        ${d.current ? `<span class="current">● ${esc(t("desktops.current"))}</span>` : ""}
+        <button class="btn" data-remove="${d.n}" ${S.desktops.length < 2 ? "disabled" : ""}>${esc(t("desktops.remove"))}</button></div>`).join("");
+    return `<p class="note">${esc(t("desktops.hint"))}</p>
+      <div class="card">${list}</div>
+      <button class="btn" data-act="create">+ ${esc(t("desktops.new"))}</button>`;
+  },
+  groups() {
+    return `<p class="note">${esc(t("groups.hint", { key: pretty(cfg.hotkeys.groups) || "—" }))}</p>
+      <div class="card">
+      <div class="row"><div class="text"><div>${esc(t("groups.folder"))}</div>
+          <input type="text" class="wide" data-bind="groups_folder" value="${esc(cfg.groups_folder)}" placeholder="${esc(S.paths.groupsDefault)}" spellcheck="false">
+          <div class="hint">${esc(t("groups.default", { path: S.paths.groupsDefault }))}</div></div>
+        <div class="keys"><button class="btn" data-act="opengroups">${esc(t("groups.open"))}</button>
+        <button class="btn" data-act="defaultgroups" ${cfg.groups_folder ? "" : "disabled"}>${esc(t("groups.use_default"))}</button></div></div>
+      </div>`;
+  },
+  about() {
+    return `<div class="card">
+      ${row(t("app.name"), esc(t("about.version", { v: S.version })), "")}
+      ${row(t("about.settings_file"), `<code>${esc(S.paths.config)}</code>`, `<button class="btn" data-open="config">${esc(t("about.open"))}</button>`)}
+      ${row(t("about.log"), `<code>${esc(S.paths.log)}</code>`, `<button class="btn" data-open="log">${esc(t("about.open"))}</button>`)}
+      ${row(t("about.folder"), "", `<button class="btn" data-open="folder">${esc(t("about.open"))}</button>`)}
+    </div>`;
+  },
+};
+
+function render() {
+  document.documentElement.lang = S.lang;
+  document.documentElement.dir = RTL.has(S.lang) ? "rtl" : "ltr";
+  renderNav();
+  const warn = S.configError ? `<div class="warnbox">${esc(t("msg.config_error", { error: S.configError }))}</div>` : "";
+  $("#main").innerHTML = `<h2>${esc(t("nav." + section))}</h2>${warn}${VIEWS[section]()}`;
+  renderBar();
+}
+
+// ---- shortcut status ----
+function duplicates() {
+  const seen = new Map(), dup = new Set();
+  for (const k of ACTIONS) {
+    const v = cfg.hotkeys[k];
+    if (!v) continue;
+    const combos = v.includes("{n}") ? [1, 2, 3, 4, 5, 6, 7, 8, 9].map((n) => v.replace("{n}", n)) : [v];
+    for (const c of combos) {
+      const n = norm(c);
+      if (seen.has(n)) { dup.add(k); dup.add(seen.get(n)); } else seen.set(n, k);
+    }
+  }
+  return dup;
+}
+function statusText(k) {
+  if (duplicates().has(k)) return { cls: "dup", text: t("shortcuts.duplicate") };
+  const s = statuses[k] || "";
+  if (s === "off") return { cls: "ours", text: t("shortcuts.off") };
+  if (s === "ours") return { cls: "ours", text: t("shortcuts.ours") };
+  if (s === "ok") return { cls: "ok", text: "✓ " + t("shortcuts.ok") };
+  if (s === "taken") return { cls: "taken", text: t("shortcuts.taken") };
+  if (s.startsWith("invalid:")) return { cls: "invalid", text: t("shortcuts.invalid") };
+  return { cls: "", text: "" };
+}
+let checkTimer = 0;
+function scheduleCheck() {
+  clearTimeout(checkTimer);
+  checkTimer = setTimeout(async () => {
+    try { statuses = await call("check", { hotkeys: cfg.hotkeys }); } catch (e) { return fail(e); }
+    for (const k of ACTIONS) {
+      const el = document.querySelector(`[data-status="${k}"]`);
+      if (!el) continue;
+      const st = statusText(k);
+      el.className = "status " + st.cls;
+      el.textContent = st.text;
+      el.title = (statuses[k] || "").replace(/^invalid:/, "");
+    }
+  }, 250);
+}
+
+function changed(rerender = false) {
+  if (rerender) render(); else renderBar();
+  scheduleCheck();
+}
+
+// ---- recording ----
+async function startRecording(k) {
+  if (recording) return stopRecording();
+  recording = k;
+  try { await call("pause"); } catch (e) {}
+  render();
+  document.querySelector(`[data-key="${k}"]`)?.focus();
+}
+async function stopRecording() {
+  recording = null;
+  try { await call("resume"); } catch (e) {}
+  render();
+  scheduleCheck();
+}
+document.addEventListener("keydown", (e) => {
+  if (!recording) return;
+  e.preventDefault();
+  e.stopPropagation();
+  if (e.key === "Escape") return stopRecording();
+  if (["Control", "Alt", "Shift", "Meta", "OS", "AltGraph"].includes(e.key)) return;
+  const key = keyFromEvent(e);
+  const mods = [e.ctrlKey && "ctrl", e.metaKey && "win", e.altKey && "alt", e.shiftKey && "shift"].filter(Boolean);
+  if (!key || mods.length === 0) return toast(t("shortcuts.need_modifier"));
+  let combo = [...mods, key].join("+");
+  if (PER_DESKTOP.has(recording)) {
+    if (!/^\d$/.test(key)) return toast(t("shortcuts.need_digit"));
+    combo = [...mods, "{n}"].join("+");
+  }
+  cfg.hotkeys[recording] = combo;
+  stopRecording();
+}, true);
+
+// ---- events ----
+document.addEventListener("click", async (e) => {
+  const el = e.target.closest("[data-nav],[data-act],[data-record],[data-off],[data-default],[data-remove],[data-open],[data-delcolor]");
+  if (!el) return;
+  const d = el.dataset;
+  try {
+    if (d.nav) {
+      if (recording) await stopRecording();
+      section = d.nav;
+      render();
+      if (section === "shortcuts") scheduleCheck();
+      if (section === "desktops") { S.desktops = await call("desktops"); render(); }
+    } else if (d.record) startRecording(d.record);
+    else if (d.off) { cfg.hotkeys[d.off] = ""; changed(true); }
+    else if (d.default) { cfg.hotkeys[d.default] = S.defaults.hotkeys[d.default]; changed(true); }
+    else if (d.remove) {
+      if (confirm(t("desktops.confirm_remove", { n: d.remove }))) { S.desktops = await call("remove", { n: +d.remove }); render(); }
+    } else if (d.open) await call("open", { what: d.open });
+    else if (d.delcolor) { if (cfg.colors.length > 1) { cfg.colors.splice(+d.delcolor, 1); changed(true); } }
+    else if (d.act === "save") {
+      if (recording) await stopRecording();
+      const r = await call("save", { config: cfg });
+      savedJson = JSON.stringify(cfg);
+      S.configError = null;
+      renderBar();
+      toast(r.trayRunning ? t("save.saved") : t("save.saved_no_tray"));
+    } else if (d.act === "discard") {
+      cfg = JSON.parse(savedJson);
+      await applyLanguage();
+      render();
+      scheduleCheck();
+    } else if (d.act === "create") { S.desktops = await call("create"); render(); }
+    else if (d.act === "addcolor") { cfg.colors.push("#4b5563"); changed(true); }
+    else if (d.act === "opengroups") await call("open", { what: "groups", path: cfg.groups_folder });
+    else if (d.act === "defaultgroups") { cfg.groups_folder = ""; changed(true); }
+  } catch (err) { fail(err); }
+});
+
+async function applyLanguage() {
+  const r = await call("texts", { lang: cfg.language });
+  S.lang = r.lang;
+  S.texts = r.texts;
+}
+
+document.addEventListener("change", async (e) => {
+  const el = e.target;
+  const d = el.dataset;
+  try {
+    if (d.act === "startup") { S.startup = await call("startup", { on: el.checked }); el.checked = S.startup; return; }
+    if (d.bind) {
+      const v = el.type === "checkbox" ? el.checked : el.type === "number" ? Math.max(200, Math.min(10000, +el.value || 900)) : el.value;
+      cfg[d.bind] = v;
+      if (d.bind === "language") { await applyLanguage(); return changed(true); }
+      return changed(d.bind === "show_tray" || d.bind === "tray_style");
+    }
+    if (d.key && !recording) { cfg.hotkeys[d.key] = raw(el.value); return changed(true); }
+    if (d.color !== undefined) { cfg.colors[+d.color] = el.value; return changed(); }
+    if (d.rename) { S.desktops = await call("rename", { n: +d.rename, name: el.value }); return; }
+  } catch (err) { fail(err); }
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.dataset && e.target.dataset.rename) e.target.blur();
+});
+window.addEventListener("beforeunload", () => { if (recording) call("resume"); });
+
+// ---- start ----
+(async () => {
+  try {
+    S = await call("load");
+    cfg = S.config;
+    savedJson = JSON.stringify(cfg);
+    if (SECTIONS.includes(window.__section)) section = window.__section;
+    render();
+    if (section === "shortcuts") scheduleCheck();
+  } catch (e) {
+    document.body.textContent = "Error: " + e.message;
+  }
+})();
+</script>
+</body>
+</html>
