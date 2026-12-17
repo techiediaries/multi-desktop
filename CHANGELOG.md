@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.2.0] - 2026-12-17
+
+### Added
+- Shortcut groups menu: Win+Alt+S, or Shortcut groups in the tray menu, shows `Desktop\Groups` (setting `groups_folder`) as a cascading menu with subfolders and the items own icons; each level can be opened in Explorer.
+- PLAN.md section 10: the shortcut groups plan, G1 to G6 by priority.
+
+### Fixed
+- A settings file saved with a UTF-8 BOM (PowerShell, some editors) was ignored and the defaults used.
+
 ## [0.1.0] - 2026-12-16
 
 First prototype (PLAN.md P0 + P1, and the on-screen label from P2).
