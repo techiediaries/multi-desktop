@@ -122,6 +122,7 @@ let savedJson = "";    // last saved settings, to know if there are changes
 let section = "general";
 let statuses = {};     // shortcut key -> status from Rust
 let recording = null;  // shortcut key being recorded
+let tidyResult = "";  // HTML of the last preview / run
 
 const SECTIONS = ["general", "tray", "shortcuts", "desktops", "groups", "about"];
 const ACTIONS = ["go_to", "move_follow", "move_to", "next", "prev", "move_next", "move_prev", "pin", "new_desktop", "toggle_tray", "groups"];
@@ -192,6 +193,7 @@ function renderBar() {
     <button class="btn primary" data-act="save">${esc(t("save.save"))}</button>`;
 }
 
+const get = (path) => path.split(".").reduce((o, k) => o && o[k], cfg);
 const sw = (bind, on) => `<label class="switch"><input type="checkbox" data-bind="${bind}" ${on ? "checked" : ""}><span></span></label>`;
 const row = (title, hint, control) => `<div class="row"><div class="text"><div>${esc(title)}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>${control}</div>`;
 
@@ -254,6 +256,18 @@ const VIEWS = {
           <div class="hint">${esc(t("groups.default", { path: S.paths.groupsDefault }))}</div></div>
         <div class="keys"><button class="btn" data-act="opengroups">${esc(t("groups.open"))}</button>
         <button class="btn" data-act="defaultgroups" ${cfg.groups_folder ? "" : "disabled"}>${esc(t("groups.use_default"))}</button></div></div>
+      </div>
+      <h2 style="font-size:17px;margin:26px 0 8px">${esc(t("tidy.title"))}</h2>
+      <p class="note">${esc(t("tidy.hint"))}</p>
+      <div class="card">
+        ${row(t("tidy.sort"), "", `<select data-bind="tidy.mode">${["letter", "month", "type"].map((m) => `<option value="${m}" ${cfg.tidy.mode === m ? "selected" : ""}>${esc(t("tidy.mode." + m))}</option>`).join("")}</select>`)}
+        ${row(t("tidy.shortcuts"), esc(t("tidy.shortcuts_hint")), `<label class="switch"><input type="checkbox" checked disabled><span></span></label>`)}
+        ${row(t("tidy.include_files"), "", sw("tidy.include_files", cfg.tidy.include_files))}
+        ${row(t("tidy.include_folders"), "", sw("tidy.include_folders", cfg.tidy.include_folders))}
+        <div class="row"><div class="text" id="tidyresult">${tidyResult}</div>
+          <div class="keys"><button class="btn" data-act="tidypreview">${esc(t("tidy.preview"))}</button>
+          <button class="btn primary" data-act="tidyrun">${esc(t("tidy.run"))}</button>
+          <button class="btn" data-act="tidyundo" ${S.canUndoTidy ? "" : "disabled"}>${esc(t("tidy.undo"))}</button></div></div>
       </div>`;
   },
   about() {
@@ -387,8 +401,33 @@ document.addEventListener("click", async (e) => {
     else if (d.act === "addcolor") { cfg.colors.push("#4b5563"); changed(true); }
     else if (d.act === "opengroups") await call("open", { what: "groups", path: cfg.groups_folder });
     else if (d.act === "defaultgroups") { cfg.groups_folder = ""; changed(true); }
+    else if (d.act === "tidypreview") {
+      const r = await call("tidy_preview", { config: cfg });
+      tidyResult = summaryHtml(r.summary, "tidy.preview_result");
+      render();
+    } else if (d.act === "tidyrun") {
+      const p = await call("tidy_preview", { config: cfg });
+      if (p.summary.moved === 0) { tidyResult = esc(t("tidy.nothing")); return render(); }
+      if (!confirm(t("tidy.confirm", { n: p.summary.moved, folders: Object.keys(p.summary.buckets).length }))) return;
+      const r = await call("tidy_run", { config: cfg });
+      S.canUndoTidy = r.canUndo;
+      tidyResult = esc(t("tidy.done", { n: r.summary.moved, folders: Object.keys(r.summary.buckets).length }))
+        + (r.summary.errors.length ? " " + esc(t("tidy.errors", { n: r.summary.errors.length })) : "");
+      render();
+    } else if (d.act === "tidyundo") {
+      const r = await call("tidy_undo");
+      S.canUndoTidy = r.canUndo;
+      tidyResult = esc(t("tidy.undone", { n: r.restored })) + (r.left ? " " + esc(t("tidy.errors", { n: r.left })) : "");
+      render();
+    }
   } catch (err) { fail(err); }
 });
+
+function summaryHtml(s, key) {
+  if (s.moved === 0) return esc(t("tidy.nothing"));
+  const parts = Object.entries(s.buckets).map(([name, n]) => `<b>${esc(name)}</b> ${n}`).join(" · ");
+  return `<div>${esc(t(key, { n: s.moved }))}</div><div class="hint">${parts}</div>`;
+}
 
 async function applyLanguage() {
   const r = await call("texts", { lang: cfg.language });
@@ -403,7 +442,9 @@ document.addEventListener("change", async (e) => {
     if (d.act === "startup") { S.startup = await call("startup", { on: el.checked }); el.checked = S.startup; return; }
     if (d.bind) {
       const v = el.type === "checkbox" ? el.checked : el.type === "number" ? Math.max(200, Math.min(10000, +el.value || 900)) : el.value;
-      cfg[d.bind] = v;
+      const path = d.bind.split(".");
+      const last = path.pop();
+      path.reduce((o, k) => o[k], cfg)[last] = v;
       if (d.bind === "language") { await applyLanguage(); return changed(true); }
       return changed(d.bind === "show_tray" || d.bind === "tray_style");
     }

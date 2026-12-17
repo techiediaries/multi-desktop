@@ -21,6 +21,9 @@ const HELP: &str = "mdesk — Multi-Desktop command line
   mdesk spike [--full]       check the Windows API on this PC
   mdesk hotkeys              check which shortcuts can be registered
   mdesk settings             open the settings window
+  mdesk tidy [--preview] [--by letter|month|type] [--files] [--folders]
+                             tidy the desktop into the groups folder
+  mdesk tidy --undo          undo the last tidy
   mdesk version";
 
 fn main() {
@@ -69,6 +72,9 @@ fn run() -> Result<()> {
         _ => {}
     }
     mdcore::init_com()?;
+    if cmd == "tidy" {
+        return tidy(&args);
+    }
     let api = desktop::open()?;
     let tr = I18n::new(&Config::load().0.language);
     let name = |i: usize, n: &Option<String>| {
@@ -131,6 +137,38 @@ fn run() -> Result<()> {
         }
         "spike" => spike(&*api, args.iter().any(|a| a == "--full"))?,
         _ => bail!("unknown command \"{cmd}\" (mdesk help)"),
+    }
+    Ok(())
+}
+
+fn tidy(args: &[String]) -> Result<()> {
+    let (mut cfg, _) = Config::load();
+    let tr = I18n::new(&cfg.language);
+    if args.iter().any(|a| a == "--undo") {
+        let (n, left) = mdcore::tidy::undo_last(&winutil::data_dir())?;
+        println!("{}", tr.t("tidy.undone", &[("n", &n.to_string())]));
+        for e in left {
+            println!("  not restored: {e}");
+        }
+        return Ok(());
+    }
+    if let Some(i) = args.iter().position(|a| a == "--by") {
+        cfg.tidy.mode = args.get(i + 1).cloned().unwrap_or_default();
+    }
+    cfg.tidy.include_files |= args.iter().any(|a| a == "--files");
+    cfg.tidy.include_folders |= args.iter().any(|a| a == "--folders");
+    let (root, moves) = mdcore::tidy::plan_for(&cfg, &tr)?;
+    let s = if args.iter().any(|a| a == "--preview") {
+        mdcore::tidy::summarize(&root, &moves)
+    } else {
+        mdcore::tidy::apply(&root, &moves, &winutil::data_dir())?
+    };
+    println!("{} → {}", s.moved, root.display());
+    for (bucket, n) in &s.buckets {
+        println!("  {bucket:<14} {n}");
+    }
+    for e in &s.errors {
+        println!("  error: {e}");
     }
     Ok(())
 }

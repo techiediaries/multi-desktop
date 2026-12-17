@@ -183,7 +183,8 @@ Organize desktop shortcuts in folders and subfolders. Always **real folders on d
 | G3 | Pop-out from a box | Hover or right-click a subfolder in a box → the G1 cascading menu. | Easy after G1 + G2 |
 | G4 | Drag and drop, roll up | Drop files or shortcuts into a box (moves them into its folder); drag between boxes; double-click the title to roll the box up. | Medium |
 | G5 | Boxes per virtual desktop | Each desktop shows its own set of boxes (ties to Multi-Desktop). | Medium |
-| G6 | Auto-sort rules | Opt-in: new desktop shortcuts move into a group by rule (extension, name, target). A log lets every move be undone. | Easy, but moves files: last |
+| **G6a — done in 0.4.0** | Tidy the desktop | One click (tray, settings, `mdesk tidy`): desktop items into subfolders by letter, month added or type. Preview, saved record, undo. (Owner, 2026-12-17: wanted before G2.) | Easy |
+| G6b | Auto-sort rules | Opt-in: new desktop shortcuts move into a group by rule as they appear (extension, name, target). Same record and undo. | Easy, but moves files on its own: last |
 
 Order: G1 → G2 → G3 → G4 → G5 → G6.
 

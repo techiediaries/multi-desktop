@@ -38,6 +38,8 @@ const ID_REMOVE: usize = 13;
 const ID_PIN: usize = 14;
 const ID_HIDE: usize = 15;
 const ID_SETTINGS: usize = 16;
+const ID_TIDY: usize = 19;
+const ID_TIDY_UNDO: usize = 20;
 const ID_QUIT: usize = 18;
 const ID_GO: usize = 1000;
 const ID_MOVE: usize = 2000;
@@ -152,13 +154,20 @@ impl App {
     }
 
     fn balloon(&self, text: &str) {
-        winutil::log(text);
+        self.notify(text, true)
+    }
+
+    /// Tray notification: a warning (also logged) or plain information.
+    fn notify(&self, text: &str, warning: bool) {
+        if warning {
+            winutil::log(text);
+        }
         if !self.tray_added {
             return;
         }
         let mut nid = self.nid();
         nid.uFlags = NIF_INFO;
-        nid.dwInfoFlags = NIIF_WARNING;
+        nid.dwInfoFlags = if warning { NIIF_WARNING } else { NIIF_INFO };
         copy_wide(&mut nid.szInfoTitle, &self.tr.t("app.name", &[]));
         copy_wide(&mut nid.szInfo, text);
         unsafe {
@@ -394,8 +403,12 @@ impl App {
             add(m, MF_SEPARATOR, 0, "");
             if let Some(g) = groups {
                 add(m, MF_POPUP, g.0 as usize, &self.tr.t("menu.groups", &[]));
-                add(m, MF_SEPARATOR, 0, "");
             }
+            let mode = self.tr.t(&format!("tidy.mode.{}", self.cfg.tidy.mode), &[]);
+            add(m, MF_STRING, ID_TIDY, &self.tr.t("menu.tidy", &[("mode", &mode)]));
+            let can_undo = mdcore::tidy::last(&winutil::data_dir()).is_some();
+            add(m, if can_undo { MF_STRING } else { MF_STRING | MF_GRAYED }, ID_TIDY_UNDO, &self.tr.t("menu.tidy_undo", &[]));
+            add(m, MF_SEPARATOR, 0, "");
 
             let go = CreatePopupMenu().ok()?;
             for i in 0..list.len() {
@@ -431,6 +444,42 @@ impl App {
         }
     }
 
+    /// "Tidy the desktop" with the saved settings, then a short report.
+    fn tidy(&mut self) {
+        let r = mdcore::tidy::plan_for(&self.cfg, &self.tr)
+            .and_then(|(root, moves)| mdcore::tidy::apply(&root, &moves, &winutil::data_dir()));
+        match r {
+            Ok(s) if s.moved == 0 && s.errors.is_empty() => self.notify(&self.tr.t("tidy.nothing", &[]), false),
+            Ok(s) => {
+                let mut text = self.tr.t("tidy.done", &[("n", &s.moved.to_string()), ("folders", &s.buckets.len().to_string())]);
+                if !s.errors.is_empty() {
+                    for e in &s.errors {
+                        winutil::log(&format!("tidy: {e}"));
+                    }
+                    text = format!("{text} {}", self.tr.t("tidy.errors", &[("n", &s.errors.len().to_string())]));
+                }
+                self.notify(&text, !s.errors.is_empty());
+            }
+            Err(e) => self.balloon(&format!("{e:#}")),
+        }
+    }
+
+    fn tidy_undo(&mut self) {
+        match mdcore::tidy::undo_last(&winutil::data_dir()) {
+            Ok((n, left)) => {
+                let mut text = self.tr.t("tidy.undone", &[("n", &n.to_string())]);
+                for e in &left {
+                    winutil::log(&format!("undo: {e}"));
+                }
+                if !left.is_empty() {
+                    text = format!("{text} {}", self.tr.t("tidy.errors", &[("n", &left.len().to_string())]));
+                }
+                self.notify(&text, !left.is_empty());
+            }
+            Err(e) => self.balloon(&format!("{e:#}")),
+        }
+    }
+
     fn command(&mut self, id: usize) {
         let w = self.last_window;
         match id {
@@ -447,6 +496,8 @@ impl App {
             }
             ID_PIN => self.toggle_pin(w),
             ID_HIDE => self.toggle_tray(),
+            ID_TIDY => self.tidy(),
+            ID_TIDY_UNDO => self.tidy_undo(),
             ID_SETTINGS => open_settings(),
             ID_QUIT => unsafe {
                 let _ = DestroyWindow(self.hwnd);

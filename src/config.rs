@@ -22,6 +22,8 @@ pub struct Config {
     pub colors: Vec<String>,
     /// Root of the shortcut groups; empty = `Desktop\Groups`.
     pub groups_folder: String,
+    /// How "Tidy the desktop" sorts.
+    pub tidy: crate::tidy::TidyOptions,
     pub hotkeys: Hotkeys,
 }
 
@@ -57,6 +59,7 @@ impl Default for Config {
                 .map(String::from)
                 .to_vec(),
             groups_folder: String::new(),
+            tidy: Default::default(),
             hotkeys: Hotkeys::default(),
         }
     }

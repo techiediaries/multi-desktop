@@ -5,6 +5,7 @@ pub mod desktop;
 pub mod groups;
 pub mod hotkey;
 pub mod i18n;
+pub mod tidy;
 pub mod winutil;
 
 /// COM on this thread, multithreaded: outgoing calls to the shell then block

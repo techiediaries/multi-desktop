@@ -35,6 +35,18 @@ Tray icon: left click = next desktop, right click = menu (shortcut groups, go to
 
 Put folders, subfolders and shortcuts in `Desktop\Groups` (made on first use; setting `groups_folder` to use another folder). **Win+Alt+S**, or **Shortcut groups** in the tray menu, shows them as a cascading menu: subfolders open as submenus, every item has its own icon, and each level starts with "Open …" to open that folder in Explorer. They are real folders: nothing is lost if the app is closed. Boxes on the desktop come next (PLAN.md section 10).
 
+### Tidy the desktop
+
+One click — **Tidy the desktop** in the tray menu, **Tidy now** in Settings › Shortcut groups, or `mdesk tidy` — moves desktop items into subfolders of the groups folder:
+
+| Sort | Folders |
+|---|---|
+| by letter | `A`, `B`, … `0-9`, `#` (accents folded: É → E) |
+| by month added | `2026-11`, `2026-12`, … |
+| by type | Shortcuts, Programs, Documents, Images, Videos, Music, Archives, Folders, Other |
+
+Shortcuts always move; other files and folders only if switched on. The groups folder itself never moves, and nothing is overwritten (`name (2)`). Every tidy is saved in `%APPDATA%\multi-desktop\tidy-history`, and **Undo the last tidy** puts everything back. `mdesk tidy --preview` (or **Preview** in Settings) shows what would move without moving anything. Shortcuts on the shared Public desktop stay (moving them needs admin rights).
+
 ## Settings
 
 **Settings…** in the tray menu (or `mdesk settings`, or `multi-desktop.exe --settings [--section shortcuts]`) opens the settings window: language, start with Windows, tray icon and colors, the label, every shortcut (click ⏺ and press the keys; it says if a shortcut is free, in use, taken by another program or used twice), desktop names, the groups folder. **Save** applies the changes at once.
@@ -63,6 +75,9 @@ mdesk move N [HWND]           move a window to desktop N
 mdesk pin [HWND]              show a window on all desktops (again: unpin)
 mdesk spike [--full]          check the Windows API on this PC
 mdesk hotkeys                 check which shortcuts are free
+mdesk settings                open the settings window
+mdesk tidy [--preview] [--by letter|month|type] [--files] [--folders]
+mdesk tidy --undo             undo the last tidy
 ```
 
 ## How it works
@@ -71,6 +86,7 @@ mdesk hotkeys                 check which shortcuts are free
 - `src/main.rs` — tray app: a hidden window for shortcuts, tray and menu; a 250 ms check notices desktop changes made any way (shortcuts, Win+Ctrl+arrows, Task View, touchpad) and reconnects if Explorer restarts.
 - `src/osd.rs`, `src/icon.rs` — the label and the tray icon, drawn at run time.
 - `src/groups.rs`, `src/groups_menu.rs` — the shortcut groups: reading the folders, and the cascading menu.
+- `src/tidy.rs` — Tidy the desktop: plan, apply with a saved record, undo.
 - `src/settings.rs`, `src/settings_ui.html` — the settings window: an HTML page in WebView2 (wry + tao, no Tauri), talking to Rust by messages; it tells the running tray app to reload, and to release its shortcuts while one is being recorded.
 - `src/i18n.rs`, `locales/*.json` — texts by key; adding a language = one JSON file and one line.
 - `src/bin/mdesk.rs` — command line.

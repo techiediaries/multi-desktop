@@ -126,6 +126,7 @@ fn load(st: &mut State) -> Result<Value> {
         "systemLang": i18n::system_language(),
         "langs": i18n::available(),
         "startup": winutil::startup_enabled(),
+        "canUndoTidy": mdcore::tidy::last(&winutil::data_dir()).is_some(),
         "trayRunning": winutil::tray_window().is_some(),
         "version": env!("CARGO_PKG_VERSION"),
         "paths": {
@@ -160,6 +161,28 @@ fn handle(st: &mut State, msg: &str) -> Value {
             Ok(json!({"trayRunning": winutil::tell_tray(winutil::WM_MD_RELOAD)}))
         })(),
         "check" => Ok(check(st, &a["hotkeys"])),
+        // Tidy with the settings on screen (saved or not).
+        "tidy_preview" | "tidy_run" => (|| {
+            let cfg: Config = serde_json::from_value(a["config"].clone())?;
+            let tr = I18n::new(&cfg.language);
+            let (root, moves) = mdcore::tidy::plan_for(&cfg, &tr)?;
+            let s = if v["cmd"] == "tidy_run" {
+                let s = mdcore::tidy::apply(&root, &moves, &winutil::data_dir())?;
+                for e in &s.errors {
+                    winutil::log(&format!("tidy: {e}"));
+                }
+                s
+            } else {
+                mdcore::tidy::summarize(&root, &moves)
+            };
+            Ok(json!({"summary": s, "canUndo": mdcore::tidy::last(&winutil::data_dir()).is_some()}))
+        })(),
+        "tidy_undo" => mdcore::tidy::undo_last(&winutil::data_dir()).map(|(n, left)| {
+            for e in &left {
+                winutil::log(&format!("undo: {e}"));
+            }
+            json!({"restored": n, "left": left.len(), "canUndo": mdcore::tidy::last(&winutil::data_dir()).is_some()})
+        }),
         "pause" => Ok(json!(winutil::tell_tray(winutil::WM_MD_PAUSE))),
         "resume" => Ok(json!(winutil::tell_tray(winutil::WM_MD_RESUME))),
         "startup" => winutil::set_startup(a["on"].as_bool().unwrap_or(false), &tray_exe())
