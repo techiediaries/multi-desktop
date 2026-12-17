@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.3.0] - 2026-12-17
+
+### Added
+- Settings window (Settings… in the tray menu, `mdesk settings`): language, start with Windows, tray icon and colors, label, shortcuts with a recorder and live status, desktop names, groups folder.
+- `multi-desktop.exe --settings --section NAME` opens it on one section.
+
+### Changed
+- The tray menu has one Settings… item instead of Open settings file and Reload settings.
+
 ## [0.2.0] - 2026-12-17
 
 ### Added

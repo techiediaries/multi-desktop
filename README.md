@@ -2,7 +2,7 @@
 
 Adds what Windows 10's virtual desktops leave out: shortcuts to go to desktop N, move a window and follow it, the desktop number in the tray, and a short on-screen label on each switch. It drives **Windows' own desktops** (the ones Task View shows), not imitations. The full plan is in [PLAN.md](PLAN.md).
 
-Prototype **0.2.0**: PLAN.md phases P0 and P1, the on-screen label, and the shortcut groups menu (G1). Windows 10 2004–22H2 (builds 19041–19045).
+Prototype **0.3.0**: PLAN.md phases P0, P1 and P4 (settings window), the on-screen label, and the shortcut groups menu (G1). Windows 10 2004–22H2 (builds 19041–19045).
 
 ## Run
 
