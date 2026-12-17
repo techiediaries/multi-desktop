@@ -1,13 +1,18 @@
 # Changelog
 
+## [0.4.0] - 2026-12-17
+
+### Added
+- Tidy the desktop: one click (tray menu, Settings › Shortcut groups, `mdesk tidy`) moves desktop items into subfolders of the groups folder, by letter, month added or type. Preview, and undo of the last tidy.
+
 ## [0.3.0] - 2026-12-17
 
 ### Added
-- Settings window (Settings… in the tray menu, `mdesk settings`): language, start with Windows, tray icon and colors, label, shortcuts with a recorder and live status, desktop names, groups folder.
+- Settings window (Settingsâ€¦ in the tray menu, `mdesk settings`): language, start with Windows, tray icon and colors, label, shortcuts with a recorder and live status, desktop names, groups folder.
 - `multi-desktop.exe --settings --section NAME` opens it on one section.
 
 ### Changed
-- The tray menu has one Settings… item instead of Open settings file and Reload settings.
+- The tray menu has one Settingsâ€¦ item instead of Open settings file and Reload settings.
 
 ## [0.2.0] - 2026-12-17
 
