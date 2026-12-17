@@ -2,6 +2,7 @@
 
 pub mod config;
 pub mod desktop;
+pub mod groups;
 pub mod hotkey;
 pub mod i18n;
 pub mod winutil;

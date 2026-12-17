@@ -15,6 +15,10 @@
   "menu.open_settings": "Open settings file",
   "menu.reload": "Reload settings",
   "menu.quit": "Quit",
+  "menu.groups": "Shortcut groups",
+  "menu.open_folder": "Open \"{name}\"",
+  "menu.empty": "(empty: put folders and shortcuts here)",
+  "menu.too_many": "(more items not shown)",
   "msg.hotkeys_failed": "These shortcuts are already used by another program: {list}",
   "msg.config_error": "The settings file has an error, defaults are used: {error}",
   "msg.unsupported": "Multi-Desktop cannot run here: {error}"

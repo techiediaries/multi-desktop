@@ -145,3 +145,28 @@ pub fn log(msg: &str) {
         let _ = writeln!(f, "[{secs}] {msg}");
     }
 }
+
+/// The user's Desktop folder (follows a OneDrive or other redirection).
+pub fn desktop_dir() -> PathBuf {
+    use windows::Win32::System::Com::CoTaskMemFree;
+    use windows::Win32::UI::Shell::{FOLDERID_Desktop, SHGetKnownFolderPath, KF_FLAG_DEFAULT};
+    unsafe {
+        match SHGetKnownFolderPath(&FOLDERID_Desktop, KF_FLAG_DEFAULT, None) {
+            Ok(p) => {
+                let s = p.to_string().unwrap_or_default();
+                CoTaskMemFree(Some(p.0 as *const c_void));
+                PathBuf::from(s)
+            }
+            Err(_) => std::env::var_os("USERPROFILE").map(PathBuf::from).unwrap_or_default().join("Desktop"),
+        }
+    }
+}
+
+/// Root of the shortcut groups: the setting, or `Desktop\Groups`.
+pub fn groups_root(setting: &str) -> PathBuf {
+    if setting.trim().is_empty() {
+        desktop_dir().join("Groups")
+    } else {
+        PathBuf::from(setting.trim())
+    }
+}

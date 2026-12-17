@@ -199,7 +199,8 @@ fn hotkeys() -> Result<()> {
     let mut candidates: Vec<String> =
         hotkey::bindings(&Config::default().hotkeys).into_iter().map(|(_, s)| s).collect();
     candidates.extend(
-        ["win+alt+1", "ctrl+alt+1", "ctrl+win+1", "alt+shift+1", "win+alt+m", "ctrl+alt+right"].map(String::from),
+        ["win+alt+1", "ctrl+alt+1", "ctrl+win+1", "win+alt+m", "win+alt+g", "win+alt+s", "win+alt+d", "win+alt+space"]
+            .map(String::from),
     );
     for (i, s) in candidates.iter().enumerate() {
         let (m, k) = hotkey::parse(s)?;

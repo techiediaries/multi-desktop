@@ -2,9 +2,11 @@
 //! number, a menu, and a short label on every desktop change.
 #![windows_subsystem = "windows"]
 
+mod groups_menu;
 mod icon;
 mod osd;
 
+use groups_menu::GroupsMenu;
 use mdcore::config::{self, Config};
 use mdcore::desktop::{self, DesktopApi};
 use mdcore::hotkey::{self, Action};
@@ -21,6 +23,8 @@ use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
 const WM_TRAY: u32 = WM_APP + 1;
+/// Posted by the groups shortcut, so the menu opens outside the hotkey handler.
+const WM_SHOW_GROUPS: u32 = WM_APP + 2;
 const TIMER_POLL: usize = 1;
 const POLL_MS: u32 = 250;
 
@@ -35,6 +39,7 @@ const ID_RELOAD: usize = 17;
 const ID_QUIT: usize = 18;
 const ID_GO: usize = 1000;
 const ID_MOVE: usize = 2000;
+const ID_GROUP: usize = 5000;
 
 struct App {
     hwnd: HWND,
@@ -50,6 +55,8 @@ struct App {
     tray_added: bool,
     /// The last app window that had focus (the menu takes focus away).
     last_window: HWND,
+    /// The groups menu being shown (owns its icons and paths).
+    groups: Option<GroupsMenu>,
 }
 
 thread_local! {
@@ -347,13 +354,25 @@ impl App {
                 }
             }
             Action::ToggleTray => self.toggle_tray(),
+            Action::GroupsMenu => unsafe {
+                let _ = PostMessageW(Some(self.hwnd), WM_SHOW_GROUPS, WPARAM(0), LPARAM(0));
+            },
             _ => {}
         }
     }
 
     // ---- menu ----
 
-    fn build_menu(&self) -> Option<HMENU> {
+    /// Only the shortcut groups, for the groups shortcut.
+    fn build_groups_menu(&mut self) -> Option<HMENU> {
+        let root = winutil::groups_root(&self.cfg.groups_folder);
+        let (menu, g) = GroupsMenu::build(&root, ID_GROUP, &self.tr)?;
+        self.groups = Some(g);
+        Some(menu)
+    }
+
+    fn build_menu(&mut self) -> Option<HMENU> {
+        let groups = self.build_groups_menu();
         let api = self.api()?;
         let list = api.list().ok()?;
         let cur = api.current_index().ok()?;
@@ -367,6 +386,10 @@ impl App {
             let title = format!("{} {} — {}", self.tr.t("app.name", &[]), env!("CARGO_PKG_VERSION"), self.name_of(cur, &list[cur].name));
             add(m, MF_STRING | MF_GRAYED, 0, &title);
             add(m, MF_SEPARATOR, 0, "");
+            if let Some(g) = groups {
+                add(m, MF_POPUP, g.0 as usize, &self.tr.t("menu.groups", &[]));
+                add(m, MF_SEPARATOR, 0, "");
+            }
 
             let go = CreatePopupMenu().ok()?;
             for i in 0..list.len() {
@@ -428,14 +451,29 @@ impl App {
                 let _ = DestroyWindow(self.hwnd);
             },
             i if (ID_GO..ID_MOVE).contains(&i) => self.switch(i - ID_GO, None),
-            i if i >= ID_MOVE => self.move_window(w, i - ID_MOVE, false),
+            i if (ID_MOVE..ID_GROUP).contains(&i) => self.move_window(w, i - ID_MOVE, false),
+            i if i >= ID_GROUP => {
+                if let Some(p) = self.groups.as_ref().and_then(|g| g.path_for(i)) {
+                    open_path(p)
+                }
+            }
             _ => {}
         }
     }
 }
 
-fn show_menu(hwnd: HWND) {
-    let Some(Some(menu)) = with_app(|a| a.build_menu()) else { return };
+/// Opens a shortcut, file or folder as Explorer would.
+fn open_path(p: &std::path::Path) {
+    let file = wide(&p.to_string_lossy());
+    let dir = wide(&p.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default());
+    unsafe {
+        ShellExecuteW(None, w!("open"), PCWSTR(file.as_ptr()), PCWSTR::null(), PCWSTR(dir.as_ptr()), SW_SHOWNORMAL);
+    }
+}
+
+fn show_menu(hwnd: HWND, groups_only: bool) {
+    let built = with_app(|a| if groups_only { a.build_groups_menu() } else { a.build_menu() });
+    let Some(Some(menu)) = built else { return };
     let cmd = unsafe {
         let mut pt = POINT::default();
         let _ = GetCursorPos(&mut pt);
@@ -448,6 +486,7 @@ fn show_menu(hwnd: HWND) {
     if cmd != 0 {
         with_app(|a| a.command(cmd));
     }
+    with_app(|a| a.groups = None); // frees the menu icons
 }
 
 static mut TASKBAR_CREATED: u32 = 0;
@@ -468,9 +507,10 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             WM_LBUTTONUP => {
                 with_app(|a| a.run(Action::Next));
             }
-            WM_RBUTTONUP => show_menu(hwnd),
+            WM_RBUTTONUP => show_menu(hwnd, false),
             _ => {}
         },
+        WM_SHOW_GROUPS => show_menu(hwnd, true),
         WM_DESTROY => {
             with_app(|a| a.remove_tray());
             PostQuitMessage(0);
@@ -537,6 +577,7 @@ fn main() {
                 icon: HICON::default(),
                 tray_added: false,
                 last_window: HWND::default(),
+                groups: None,
             })
         });
         with_app(|a| {

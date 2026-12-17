@@ -25,10 +25,15 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 | Win+Alt+P | Show the active window on all desktops (again: undo) |
 | Win+Alt+N | New desktop |
 | Win+Alt+I | Hide / show the tray icon |
+| Win+Alt+S | Shortcut groups menu at the mouse |
 
 Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 is taken by Windows. `mdesk hotkeys` shows which shortcuts are free on a PC.
 
 Tray icon: left click = next desktop, right click = menu (go to, move or pin the last active window, new, remove, hide icon, settings, quit).
+
+## Shortcut groups
+
+Put folders, subfolders and shortcuts in `Desktop\Groups` (made on first use; setting `groups_folder` to use another folder). **Win+Alt+S**, or **Shortcut groups** in the tray menu, shows them as a cascading menu: subfolders open as submenus, every item has its own icon, and each level starts with "Open …" to open that folder in Explorer. They are real folders: nothing is lost if the app is closed. Boxes on the desktop come next (PLAN.md section 10).
 
 ## Settings
 
@@ -42,6 +47,7 @@ Tray icon: left click = next desktop, right click = menu (go to, move or pin the
 | `wrap` | `true` | Next on the last desktop goes to the first |
 | `osd`, `osd_ms` | `true`, `900` | On-screen label and how long it stays (ms) |
 | `colors` | 8 colors | Tray icon and label color per desktop, repeating |
+| `groups_folder` | `""` | Shortcut groups folder; empty = `Desktop\Groups` |
 | `hotkeys.*` | see above | `{n}` = 1…9; `""` turns a shortcut off |
 
 Errors go to `%APPDATA%\multi-desktop\log.txt`.
@@ -62,6 +68,7 @@ mdesk hotkeys                 check which shortcuts are free
 - `src/desktop/` — one interface, `DesktopApi`, for every Windows version. `win10.rs` uses the shell's own (undocumented) virtual desktop interfaces; `open()` picks the implementation from the build number, so Windows 11 is a second file later.
 - `src/main.rs` — tray app: a hidden window for shortcuts, tray and menu; a 250 ms check notices desktop changes made any way (shortcuts, Win+Ctrl+arrows, Task View, touchpad) and reconnects if Explorer restarts.
 - `src/osd.rs`, `src/icon.rs` — the label and the tray icon, drawn at run time.
+- `src/groups.rs`, `src/groups_menu.rs` — the shortcut groups: reading the folders, and the cascading menu.
 - `src/i18n.rs`, `locales/*.json` — texts by key; adding a language = one JSON file and one line.
 - `src/bin/mdesk.rs` — command line.
 

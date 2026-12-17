@@ -171,6 +171,21 @@ Goes in **P2** (with the per-desktop wallpaper).
 | Tray icon style: number, name initial, or color dot | P2 |
 | On-screen label on switch: on / off, and how long | P2 |
 
+## 10. Shortcut groups (owner, 2026-12-17)
+
+Organize desktop shortcuts in folders and subfolders. Always **real folders on disk** (default `Desktop\Groups`, setting `groups_folder`): Explorer, search and backups see them, and nothing is lost if the app is closed.
+
+| Priority | Item | What | Effort |
+|---|---|---|---|
+| **G1 — done in 0.2.0** | Groups menu | Cascading menu of the Groups folder: subfolders as submenus, shortcuts with their own icons, "Open this folder" at the top of each level. From the tray menu and a shortcut (at the mouse). | Easy |
+| G2 | Desktop boxes | Boxes on the wallpaper (behind windows, kept on Win+D), each showing one folder's icons. Click a subfolder to browse inside the box, with ← back and a path `Dev › Web`. Position and size saved. | Medium |
+| G3 | Pop-out from a box | Hover or right-click a subfolder in a box → the G1 cascading menu. | Easy after G1 + G2 |
+| G4 | Drag and drop, roll up | Drop files or shortcuts into a box (moves them into its folder); drag between boxes; double-click the title to roll the box up. | Medium |
+| G5 | Boxes per virtual desktop | Each desktop shows its own set of boxes (ties to Multi-Desktop). | Medium |
+| G6 | Auto-sort rules | Opt-in: new desktop shortcuts move into a group by rule (extension, name, target). A log lets every move be undone. | Easy, but moves files: last |
+
+Order: G1 → G2 → G3 → G4 → G5 → G6.
+
 ## 9. Phases (updated order)
 
 P0 spike → P1 core + tray (+ tray icon show/hide) → P2 names, label, backgrounds with randomness, desktop icons per desktop → P3 app rules → P4 settings window → P5 layouts and profiles → P6 overview → P7 CLI and polish.

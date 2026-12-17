@@ -15,6 +15,10 @@
   "menu.open_settings": "Ouvrir le fichier de réglages",
   "menu.reload": "Recharger les réglages",
   "menu.quit": "Quitter",
+  "menu.groups": "Groupes de raccourcis",
+  "menu.open_folder": "Ouvrir « {name} »",
+  "menu.empty": "(vide : mettez ici des dossiers et des raccourcis)",
+  "menu.too_many": "(autres éléments non affichés)",
   "msg.hotkeys_failed": "Ces raccourcis sont déjà pris par un autre programme : {list}",
   "msg.config_error": "Le fichier de réglages contient une erreur, les valeurs par défaut sont utilisées : {error}",
   "msg.unsupported": "Multi-Desktop ne peut pas fonctionner ici : {error}"

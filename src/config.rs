@@ -20,6 +20,8 @@ pub struct Config {
     pub osd_ms: u32,
     /// Tray icon background, one per desktop, repeating.
     pub colors: Vec<String>,
+    /// Root of the shortcut groups; empty = `Desktop\Groups`.
+    pub groups_folder: String,
     pub hotkeys: Hotkeys,
 }
 
@@ -38,6 +40,8 @@ pub struct Hotkeys {
     pub pin: String,
     pub new_desktop: String,
     pub toggle_tray: String,
+    /// Shortcut groups menu at the mouse.
+    pub groups: String,
 }
 
 impl Default for Config {
@@ -52,6 +56,7 @@ impl Default for Config {
             colors: ["#2563EB", "#16A34A", "#D97706", "#DC2626", "#7C3AED", "#0891B2", "#DB2777", "#4B5563"]
                 .map(String::from)
                 .to_vec(),
+            groups_folder: String::new(),
             hotkeys: Hotkeys::default(),
         }
     }
@@ -72,6 +77,7 @@ impl Default for Hotkeys {
             pin: "win+alt+p".into(),
             new_desktop: "win+alt+n".into(),
             toggle_tray: "win+alt+i".into(),
+            groups: "win+alt+s".into(),
         }
     }
 }
@@ -86,7 +92,8 @@ impl Config {
     pub fn load() -> (Config, Option<String>) {
         let p = path();
         match std::fs::read_to_string(&p) {
-            Ok(text) => match serde_json::from_str(&text) {
+            // Some editors (and PowerShell) start UTF-8 files with a BOM.
+            Ok(text) => match serde_json::from_str(text.trim_start_matches('\u{feff}')) {
                 Ok(c) => (c, None),
                 Err(e) => (Config::default(), Some(format!("{}: {e}", p.display()))),
             },
