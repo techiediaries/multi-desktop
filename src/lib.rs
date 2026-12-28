@@ -5,6 +5,7 @@ pub mod desktop;
 pub mod groups;
 pub mod hotkey;
 pub mod i18n;
+pub mod icons;
 pub mod tidy;
 pub mod winutil;
 

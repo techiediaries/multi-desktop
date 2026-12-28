@@ -117,5 +117,12 @@
   "tidy.run": "Ranger maintenant",
   "tidy.undo": "Annuler le dernier rangement",
   "tidy.preview_result": "{n} éléments seraient déplacés :",
-  "tidy.confirm": "Déplacer {n} éléments du bureau dans {folders} dossiers ? (Annulable.)"
+  "tidy.confirm": "Déplacer {n} éléments du bureau dans {folders} dossiers ? (Annulable.)",
+  "menu.icons": "Icônes de ce bureau",
+  "icons.show": "Afficher",
+  "icons.hide_all": "Masquer toutes les icônes",
+  "icons.hide_shortcuts": "Masquer seulement les raccourcis",
+  "action.toggle_icons": "Masquer / afficher les icônes de ce bureau",
+  "desktops.icons": "Icônes",
+  "desktops.icons_hint": "Les icônes masquées reviennent sur les autres bureaux et quand Multi-Desktop se ferme. « Masquer seulement les raccourcis » marque vos fichiers .lnk et .url comme cachés (si l’Explorateur affiche les fichiers cachés, ils paraissent estompés) ; les raccourcis du bureau Public partagé restent."
 }

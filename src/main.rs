@@ -40,6 +40,8 @@ const ID_HIDE: usize = 15;
 const ID_SETTINGS: usize = 16;
 const ID_TIDY: usize = 19;
 const ID_TIDY_UNDO: usize = 20;
+/// + index in mdcore::icons::MODES
+const ID_ICONS: usize = 30;
 const ID_QUIT: usize = 18;
 const ID_GO: usize = 1000;
 const ID_MOVE: usize = 2000;
@@ -61,6 +63,11 @@ struct App {
     last_window: HWND,
     /// The groups menu being shown (owns its icons and paths).
     groups: Option<GroupsMenu>,
+    /// The user's own "Show desktop icons" setting (restored on quit).
+    base_icons: bool,
+    /// Icons mode in place now, and the desktop it is for.
+    icons_applied: Option<String>,
+    current_id: Option<String>,
 }
 
 thread_local! {
@@ -214,11 +221,34 @@ impl App {
         self.cfg = cfg;
         self.tr = I18n::new(&self.cfg.language);
         self.shown = None;
+        self.icons_applied = None;
         self.register_hotkeys();
         self.poll();
         if let Some(e) = err {
             self.balloon(&self.tr.t("msg.config_error", &[("error", &e)]));
         }
+    }
+
+    // ---- icons per desktop ----
+
+    fn icons_mode(&self) -> String {
+        self.current_id
+            .as_ref()
+            .and_then(|id| self.cfg.desktop_icons.get(id))
+            .filter(|m| mdcore::icons::MODES.contains(&m.as_str()))
+            .cloned()
+            .unwrap_or_else(|| "show".into())
+    }
+
+    fn set_icons_mode(&mut self, mode: &str) {
+        let Some(id) = self.current_id.clone() else { return };
+        if mode == "show" {
+            self.cfg.desktop_icons.remove(&id);
+        } else {
+            self.cfg.desktop_icons.insert(id, mode.to_string());
+        }
+        self.cfg.save();
+        self.poll();
     }
 
     // ---- watching ----
@@ -247,6 +277,13 @@ impl App {
                 return;
             }
         };
+        // Icons for this desktop (every check: a switch can come from anywhere).
+        self.current_id = list.get(index).map(|d| mdcore::desktop::guid_string(&d.id));
+        let mode = self.icons_mode();
+        if self.icons_applied.as_deref() != Some(mode.as_str()) {
+            mdcore::icons::apply(&mode, self.base_icons);
+            self.icons_applied = Some(mode);
+        }
         let custom = list.get(index).and_then(|d| d.name.clone());
         let name = self.name_of(index, &custom);
         let n = (index + 1).to_string();
@@ -369,6 +406,10 @@ impl App {
                 }
             }
             Action::ToggleTray => self.toggle_tray(),
+            Action::ToggleIcons => {
+                let next = if self.icons_mode() == "show" { "hide_all" } else { "show" };
+                self.set_icons_mode(next)
+            }
             Action::GroupsMenu => unsafe {
                 let _ = PostMessageW(Some(self.hwnd), WM_SHOW_GROUPS, WPARAM(0), LPARAM(0));
             },
@@ -408,6 +449,13 @@ impl App {
             add(m, MF_STRING, ID_TIDY, &self.tr.t("menu.tidy", &[("mode", &mode)]));
             let can_undo = mdcore::tidy::last(&winutil::data_dir()).is_some();
             add(m, if can_undo { MF_STRING } else { MF_STRING | MF_GRAYED }, ID_TIDY_UNDO, &self.tr.t("menu.tidy_undo", &[]));
+            let icons = CreatePopupMenu().ok()?;
+            let cur_mode = self.icons_mode();
+            for (i, mode) in mdcore::icons::MODES.iter().enumerate() {
+                let flags = if cur_mode == *mode { MF_STRING | MF_CHECKED } else { MF_STRING };
+                add(icons, flags, ID_ICONS + i, &self.tr.t(&format!("icons.{mode}"), &[]));
+            }
+            add(m, MF_POPUP, icons.0 as usize, &self.tr.t("menu.icons", &[]));
             add(m, MF_SEPARATOR, 0, "");
 
             let go = CreatePopupMenu().ok()?;
@@ -498,6 +546,7 @@ impl App {
             ID_HIDE => self.toggle_tray(),
             ID_TIDY => self.tidy(),
             ID_TIDY_UNDO => self.tidy_undo(),
+            i if (ID_ICONS..ID_ICONS + mdcore::icons::MODES.len()).contains(&i) => self.set_icons_mode(mdcore::icons::MODES[i - ID_ICONS]),
             ID_SETTINGS => open_settings(),
             ID_QUIT => unsafe {
                 let _ = DestroyWindow(self.hwnd);
@@ -588,6 +637,8 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             with_app(|a| a.register_hotkeys());
         }
         WM_DESTROY => {
+            // Leave the desktop as the user had it.
+            with_app(|a| mdcore::icons::apply("show", a.base_icons));
             with_app(|a| a.remove_tray());
             PostQuitMessage(0);
         }
@@ -659,6 +710,9 @@ fn main() {
                 tray_added: false,
                 last_window: HWND::default(),
                 groups: None,
+                base_icons: mdcore::icons::base_visible_at_start(),
+                icons_applied: None,
+                current_id: None,
             })
         });
         with_app(|a| {

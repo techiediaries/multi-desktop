@@ -117,5 +117,12 @@
   "tidy.run": "Tidy now",
   "tidy.undo": "Undo the last tidy",
   "tidy.preview_result": "{n} items would move:",
-  "tidy.confirm": "Move {n} items from the desktop into {folders} folders? (It can be undone.)"
+  "tidy.confirm": "Move {n} items from the desktop into {folders} folders? (It can be undone.)",
+  "menu.icons": "Icons on this desktop",
+  "icons.show": "Show",
+  "icons.hide_all": "Hide all icons",
+  "icons.hide_shortcuts": "Hide shortcuts only",
+  "action.toggle_icons": "Hide / show the icons on this desktop",
+  "desktops.icons": "Icons",
+  "desktops.icons_hint": "Hidden icons come back on the other desktops and when Multi-Desktop quits. \"Hide shortcuts only\" marks your .lnk and .url files hidden (if Explorer shows hidden files, they look faded); the shared Public desktop shortcuts stay."
 }

@@ -78,7 +78,8 @@
   .swatch b { position: absolute; inset-inline-end: -6px; top: -6px; font-size: 11px; width: 16px; height: 16px; border-radius: 50%; background: var(--bad); color: #fff; display: none; place-items: center; cursor: pointer; font-weight: 400; }
   .swatch:hover b { display: grid; }
   .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
-  .current { font-size: 12px; color: var(--accent); margin-inline-start: 6px; }
+  .current { font-size: 12px; color: var(--accent); white-space: nowrap; flex: none; }
+  select[data-icons] { width: 230px; flex: none; }
   code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; word-break: break-all; }
   /* save bar */
   #bar {
@@ -125,7 +126,7 @@ let recording = null;  // shortcut key being recorded
 let tidyResult = "";  // HTML of the last preview / run
 
 const SECTIONS = ["general", "tray", "shortcuts", "desktops", "groups", "about"];
-const ACTIONS = ["go_to", "move_follow", "move_to", "next", "prev", "move_next", "move_prev", "pin", "new_desktop", "toggle_tray", "groups"];
+const ACTIONS = ["go_to", "move_follow", "move_to", "next", "prev", "move_next", "move_prev", "pin", "new_desktop", "toggle_tray", "groups", "toggle_icons"];
 const PER_DESKTOP = new Set(["go_to", "move_follow", "move_to"]);
 const LANG_NAMES = { en: "English", fr: "Français", ar: "العربية", es: "Español" };
 const RTL = new Set(["ar"]);
@@ -243,10 +244,13 @@ const VIEWS = {
         <span class="num" style="background:${esc(cfg.colors[(d.n - 1) % Math.max(cfg.colors.length, 1)] || "#2563eb")}">${d.n}</span>
         <div class="text"><input type="text" class="wide" data-rename="${d.n}" value="${esc(d.name || "")}" placeholder="${esc(t("desktop.default", { n: d.n }))}"></div>
         ${d.current ? `<span class="current">● ${esc(t("desktops.current"))}</span>` : ""}
+        <select data-icons="${esc(d.id)}" title="${esc(t("desktops.icons"))}">${["show", "hide_all", "hide_shortcuts"].map((m) =>
+          `<option value="${m}" ${(cfg.desktop_icons[d.id] || "show") === m ? "selected" : ""}>${esc(t("icons." + m))}</option>`).join("")}</select>
         <button class="btn" data-remove="${d.n}" ${S.desktops.length < 2 ? "disabled" : ""}>${esc(t("desktops.remove"))}</button></div>`).join("");
     return `<p class="note">${esc(t("desktops.hint"))}</p>
       <div class="card">${list}</div>
-      <button class="btn" data-act="create">+ ${esc(t("desktops.new"))}</button>`;
+      <button class="btn" data-act="create">+ ${esc(t("desktops.new"))}</button>
+      <p class="note" style="margin-top:14px"><b>${esc(t("desktops.icons"))}</b> — ${esc(t("desktops.icons_hint"))}</p>`;
   },
   groups() {
     return `<p class="note">${esc(t("groups.hint", { key: pretty(cfg.hotkeys.groups) || "—" }))}</p>
@@ -449,6 +453,10 @@ document.addEventListener("change", async (e) => {
       return changed(d.bind === "show_tray" || d.bind === "tray_style");
     }
     if (d.key && !recording) { cfg.hotkeys[d.key] = raw(el.value); return changed(true); }
+    if (d.icons) {
+      if (el.value === "show") delete cfg.desktop_icons[d.icons]; else cfg.desktop_icons[d.icons] = el.value;
+      return changed();
+    }
     if (d.color !== undefined) { cfg.colors[+d.color] = el.value; return changed(); }
     if (d.rename) { S.desktops = await call("rename", { n: +d.rename, name: el.value }); return; }
   } catch (err) { fail(err); }

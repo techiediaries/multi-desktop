@@ -24,6 +24,8 @@ pub struct Config {
     pub groups_folder: String,
     /// How "Tidy the desktop" sorts.
     pub tidy: crate::tidy::TidyOptions,
+    /// Icons per desktop, by desktop id: "show", "hide_all", "hide_shortcuts".
+    pub desktop_icons: std::collections::BTreeMap<String, String>,
     pub hotkeys: Hotkeys,
 }
 
@@ -44,6 +46,8 @@ pub struct Hotkeys {
     pub toggle_tray: String,
     /// Shortcut groups menu at the mouse.
     pub groups: String,
+    /// Hide / show the icons on this desktop.
+    pub toggle_icons: String,
 }
 
 impl Default for Config {
@@ -60,6 +64,7 @@ impl Default for Config {
                 .to_vec(),
             groups_folder: String::new(),
             tidy: Default::default(),
+            desktop_icons: Default::default(),
             hotkeys: Hotkeys::default(),
         }
     }
@@ -81,6 +86,7 @@ impl Default for Hotkeys {
             new_desktop: "win+alt+n".into(),
             toggle_tray: "win+alt+i".into(),
             groups: "win+alt+s".into(),
+            toggle_icons: "win+alt+h".into(),
         }
     }
 }

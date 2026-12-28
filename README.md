@@ -2,7 +2,7 @@
 
 Adds what Windows 10's virtual desktops leave out: shortcuts to go to desktop N, move a window and follow it, the desktop number in the tray, and a short on-screen label on each switch. It drives **Windows' own desktops** (the ones Task View shows), not imitations. The full plan is in [PLAN.md](PLAN.md).
 
-Prototype **0.4.0**: PLAN.md phases P0, P1 and P4 (settings window), the on-screen label, the shortcut groups menu (G1) and Tidy the desktop (G6a). Windows 10 2004â€“22H2 (builds 19041â€“19045).
+Prototype **0.5.0**: PLAN.md phases P0, P1 and P4 (settings window), the on-screen label, icons per desktop, the shortcut groups menu (G1) and Tidy the desktop (G6a). Windows 10 2004â€“22H2 (builds 19041â€“19045).
 
 ## Run
 
@@ -26,6 +26,7 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 | Win+Alt+N | New desktop |
 | Win+Alt+I | Hide / show the tray icon |
 | Win+Alt+S | Shortcut groups menu at the mouse |
+| Win+Alt+H | Hide / show the icons on this desktop |
 
 Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1â€¦9 is taken by Windows. `mdesk hotkeys` shows which shortcuts are free on a PC.
 
@@ -46,6 +47,13 @@ One click â€” **Tidy the desktop** in the tray menu, **Tidy now** in Settin
 | by type | Shortcuts, Programs, Documents, Images, Videos, Music, Archives, Folders, Other |
 
 Shortcuts always move; other files and folders only if switched on. The groups folder itself never moves, and nothing is overwritten (`name (2)`). Every tidy is saved in `%APPDATA%\multi-desktop\tidy-history`, and **Undo the last tidy** puts everything back. `mdesk tidy --preview` (or **Preview** in Settings) shows what would move without moving anything. Shortcuts on the shared Public desktop stay (moving them needs admin rights).
+
+## Icons per desktop
+
+Each desktop can **show** its icons, **hide all icons**, or **hide shortcuts only** (Settings › Desktops, the tray menu "Icons on this desktop", or Win+Alt+H). Windows has one desktop folder for all virtual desktops, so the app re-applies the choice on every switch, however the switch was made.
+
+- Hide all: Explorer's own "Show desktop icons" switch. Your own setting is kept in `icons-base.txt` while icons are hidden, and put back when Multi-Desktop quits.
+- Hide shortcuts only: your `.lnk` / `.url` files get the Hidden attribute. Exactly which ones is written in `hidden-shortcuts.json` before they are hidden, so they are always un-hidden (other desktops, quit, next start after a crash). Files you had hidden yourself stay hidden. Shortcuts of the shared Public desktop are not touched.
 
 ## Settings
 
@@ -86,6 +94,7 @@ mdesk tidy --undo             undo the last tidy
 - `src/main.rs` â€” tray app: a hidden window for shortcuts, tray and menu; a 250 ms check notices desktop changes made any way (shortcuts, Win+Ctrl+arrows, Task View, touchpad) and reconnects if Explorer restarts.
 - `src/osd.rs`, `src/icon.rs` â€” the label and the tray icon, drawn at run time.
 - `src/groups.rs`, `src/groups_menu.rs` â€” the shortcut groups: reading the folders, and the cascading menu.
+- `src/icons.rs` — icons per desktop: Explorer's show/hide switch and hidden shortcuts, with their records.
 - `src/tidy.rs` â€” Tidy the desktop: plan, apply with a saved record, undo.
 - `src/settings.rs`, `src/settings_ui.html` â€” the settings window: an HTML page in WebView2 (wry + tao, no Tauri), talking to Rust by messages; it tells the running tray app to reload, and to release its shortcuts while one is being recorded.
 - `src/i18n.rs`, `locales/*.json` â€” texts by key; adding a language = one JSON file and one line.

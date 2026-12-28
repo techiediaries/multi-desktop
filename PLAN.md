@@ -171,6 +171,7 @@ Goes in **P2** (with the per-desktop wallpaper).
 | Tray icon shown or hidden. When hidden, the app keeps running; a hotkey (default Ctrl+Alt+M) and `mdesk settings` open the settings | P1 |
 | Tray icon style: number, name initial, or color dot | P2 |
 | On-screen label on switch: on / off, and how long | P2 |
+| **Done in 0.5.0:** per desktop: show icons, hide all icons, or hide shortcuts only (settings, tray menu, Win+Alt+H) | — |
 
 ## 10. Shortcut groups (owner, 2026-12-17)
 

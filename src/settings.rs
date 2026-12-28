@@ -68,7 +68,7 @@ fn desktops(st: &mut State) -> Result<Value> {
     Ok(json!(api
         .list()?
         .into_iter()
-        .map(|d| json!({"n": d.index + 1, "name": d.name, "current": d.index == cur}))
+        .map(|d| json!({"n": d.index + 1, "id": desktop::guid_string(&d.id), "name": d.name, "current": d.index == cur}))
         .collect::<Vec<_>>()))
 }
 
