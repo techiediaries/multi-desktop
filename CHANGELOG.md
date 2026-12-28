@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.0] - 2026-12-28
+
+### Added
+- The tray menu shows each item's keyboard shortcut on the right (Win+Alt+→, Ctrl+Win+Alt+3…), read from the current settings.
+
 ## [0.5.0] - 2026-12-28
 
 ### Added
