@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.5.0] - 2026-12-28
+
+### Added
+- Icons per desktop: show, hide all icons, or hide shortcuts only. Set in Settings › Desktops, the tray menu (Icons on this desktop) or with Win+Alt+H; re-applied on every switch, undone when the app quits.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
