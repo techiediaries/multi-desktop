@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.6.1] - 2026-12-28
+
+### Added
+- License: MIT OR Apache-2.0 (LICENSE-MIT, LICENSE-APACHE, Cargo.toml).
+
 ## [0.6.0] - 2026-12-28
 
 ### Added
