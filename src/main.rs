@@ -427,6 +427,12 @@ impl App {
         Some(menu)
     }
 
+    /// "\tWin+Alt+S": a menu item's shortcut, shown on the right. Empty if off.
+    fn key(&self, shortcut: &str, n: Option<usize>) -> String {
+        let p = hotkey::pretty(shortcut, n);
+        if p.is_empty() { p } else { format!("\t{p}") }
+    }
+
     fn build_menu(&mut self) -> Option<HMENU> {
         let groups = self.build_groups_menu();
         let api = self.api()?;
@@ -440,10 +446,11 @@ impl App {
         unsafe {
             let m = CreatePopupMenu().ok()?;
             let title = format!("{} {} — {}", self.tr.t("app.name", &[]), env!("CARGO_PKG_VERSION"), self.name_of(cur, &list[cur].name));
+            let hk = self.cfg.hotkeys.clone();
             add(m, MF_STRING | MF_GRAYED, 0, &title);
             add(m, MF_SEPARATOR, 0, "");
             if let Some(g) = groups {
-                add(m, MF_POPUP, g.0 as usize, &self.tr.t("menu.groups", &[]));
+                add(m, MF_POPUP, g.0 as usize, &(self.tr.t("menu.groups", &[]) + &self.key(&hk.groups, None)));
             }
             let mode = self.tr.t(&format!("tidy.mode.{}", self.cfg.tidy.mode), &[]);
             add(m, MF_STRING, ID_TIDY, &self.tr.t("menu.tidy", &[("mode", &mode)]));
@@ -453,19 +460,22 @@ impl App {
             let cur_mode = self.icons_mode();
             for (i, mode) in mdcore::icons::MODES.iter().enumerate() {
                 let flags = if cur_mode == *mode { MF_STRING | MF_CHECKED } else { MF_STRING };
-                add(icons, flags, ID_ICONS + i, &self.tr.t(&format!("icons.{mode}"), &[]));
+                // Win+Alt+H switches between Show and Hide all.
+                let k = if *mode == "show" || *mode == "hide_all" { self.key(&hk.toggle_icons, None) } else { String::new() };
+                add(icons, flags, ID_ICONS + i, &(self.tr.t(&format!("icons.{mode}"), &[]) + &k));
             }
             add(m, MF_POPUP, icons.0 as usize, &self.tr.t("menu.icons", &[]));
             add(m, MF_SEPARATOR, 0, "");
 
             let go = CreatePopupMenu().ok()?;
             for i in 0..list.len() {
-                add(go, if i == cur { MF_STRING | MF_CHECKED } else { MF_STRING }, ID_GO + i, &label(i));
+                let k = if i < 9 { self.key(&hk.go_to, Some(i + 1)) } else { String::new() };
+                add(go, if i == cur { MF_STRING | MF_CHECKED } else { MF_STRING }, ID_GO + i, &(label(i) + &k));
             }
             add(m, MF_POPUP, go.0 as usize, &self.tr.t("menu.go_to", &[]));
-            add(m, MF_STRING, ID_NEXT, &self.tr.t("menu.next", &[]));
-            add(m, MF_STRING, ID_PREV, &self.tr.t("menu.prev", &[]));
-            add(m, MF_STRING, ID_NEW, &self.tr.t("menu.new", &[]));
+            add(m, MF_STRING, ID_NEXT, &(self.tr.t("menu.next", &[]) + &self.key(&hk.next, None)));
+            add(m, MF_STRING, ID_PREV, &(self.tr.t("menu.prev", &[]) + &self.key(&hk.prev, None)));
+            add(m, MF_STRING, ID_NEW, &(self.tr.t("menu.new", &[]) + &self.key(&hk.new_desktop, None)));
             add(m, if list.len() < 2 { MF_STRING | MF_GRAYED } else { MF_STRING }, ID_REMOVE, &self.tr.t("menu.remove", &[]));
             add(m, MF_SEPARATOR, 0, "");
 
@@ -475,16 +485,17 @@ impl App {
                 let on = api.window_desktop(w).ok().flatten();
                 let mv = CreatePopupMenu().ok()?;
                 for i in 0..list.len() {
-                    add(mv, if Some(i) == on { MF_STRING | MF_GRAYED } else { MF_STRING }, ID_MOVE + i, &label(i));
+                    let k = if i < 9 { self.key(&hk.move_to, Some(i + 1)) } else { String::new() };
+                    add(mv, if Some(i) == on { MF_STRING | MF_GRAYED } else { MF_STRING }, ID_MOVE + i, &(label(i) + &k));
                 }
                 add(m, MF_POPUP, mv.0 as usize, &self.tr.t("menu.move_window", &[("title", &title)]));
                 let pinned = api.is_window_pinned(w).unwrap_or(false);
-                add(m, if pinned { MF_STRING | MF_CHECKED } else { MF_STRING }, ID_PIN, &self.tr.t("menu.pin", &[("title", &title)]));
+                add(m, if pinned { MF_STRING | MF_CHECKED } else { MF_STRING }, ID_PIN, &(self.tr.t("menu.pin", &[("title", &title)]) + &self.key(&hk.pin, None)));
             } else {
                 add(m, MF_STRING | MF_GRAYED, 0, &self.tr.t("menu.no_window", &[]));
             }
             add(m, MF_SEPARATOR, 0, "");
-            add(m, MF_STRING, ID_HIDE, &self.tr.t("menu.hide_tray", &[("key", &self.cfg.hotkeys.toggle_tray)]));
+            add(m, MF_STRING, ID_HIDE, &self.tr.t("menu.hide_tray", &[("key", &hotkey::pretty(&hk.toggle_tray, None))]));
             add(m, MF_STRING, ID_SETTINGS, &self.tr.t("menu.settings", &[]));
             add(m, MF_SEPARATOR, 0, "");
             add(m, MF_STRING, ID_QUIT, &self.tr.t("menu.quit", &[]));

@@ -30,7 +30,7 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 
 Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1â€¦9 is taken by Windows. `mdesk hotkeys` shows which shortcuts are free on a PC.
 
-Tray icon: left click = next desktop, right click = menu (shortcut groups, go to, move or pin the last active window, new, remove, hide icon, settings, quit).
+Tray icon: left click = next desktop, right click = menu (shortcut groups, go to, move or pin the last active window, new, remove, hide icon, settings, quit). Each menu item shows its shortcut on the right, as set in Settings.
 
 ## Shortcut groups
 

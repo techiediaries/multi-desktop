@@ -72,6 +72,31 @@ fn vk(k: &str) -> Option<u32> {
     Some(v.0 as u32)
 }
 
+/// For people: "ctrl+win+alt+{n}" with n = 3 → "Ctrl+Win+Alt+3". Empty if off.
+pub fn pretty(s: &str, n: Option<usize>) -> String {
+    if s.trim().is_empty() {
+        return String::new();
+    }
+    s.split('+')
+        .map(|p| match p.trim().to_ascii_lowercase().as_str() {
+            "ctrl" | "control" => "Ctrl".to_string(),
+            "win" | "super" => "Win".into(),
+            "alt" => "Alt".into(),
+            "shift" => "Shift".into(),
+            "left" => "←".into(),
+            "right" => "→".into(),
+            "up" => "↑".into(),
+            "down" => "↓".into(),
+            "{n}" => n.map(|n| n.to_string()).unwrap_or_else(|| "1…9".into()),
+            k => {
+                let mut c = k.chars();
+                c.next().map(|f| f.to_uppercase().chain(c).collect()).unwrap_or_default()
+            }
+        })
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
 /// Every (action, shortcut text) the config asks for, with `{n}` expanded.
 pub fn bindings(h: &Hotkeys) -> Vec<(Action, String)> {
     let mut out = Vec::new();
@@ -117,6 +142,16 @@ mod tests {
         assert_eq!(parse("alt+f4").unwrap().1, VK_F4.0 as u32);
         assert!(parse("ctrl+alt").is_err());
         assert!(parse("ctrl+banana").is_err());
+    }
+
+    #[test]
+    fn pretty_for_menus() {
+        assert_eq!(pretty("ctrl+win+alt+{n}", Some(3)), "Ctrl+Win+Alt+3");
+        assert_eq!(pretty("ctrl+win+alt+{n}", None), "Ctrl+Win+Alt+1…9");
+        assert_eq!(pretty("win+alt+shift+right", None), "Win+Alt+Shift+→");
+        assert_eq!(pretty("win+alt+s", None), "Win+Alt+S");
+        assert_eq!(pretty("alt+f4", None), "Alt+F4");
+        assert_eq!(pretty("", None), "");
     }
 
     #[test]
