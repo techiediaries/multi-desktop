@@ -101,3 +101,9 @@ mdesk tidy --undo             undo the last tidy
 - `src/bin/mdesk.rs` â€” command line.
 
 `cargo test` runs the unit tests (shortcut parsing, every language has every key).
+
+## License
+
+Licensed under either of [Apache License 2.0](LICENSE-APACHE) or [MIT license](LICENSE-MIT), at your option: the usual choice for Rust projects, and the same licenses as the libraries it uses (windows, wry, tao, serde, anyhow).
+
+Unless you say otherwise, any contribution you submit for inclusion in this project is dual licensed as above, with no additional terms or conditions.
