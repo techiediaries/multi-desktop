@@ -8,7 +8,7 @@ Done so far (v0.6.1): P0 spike, P1 core + tray, the label, settings window, grou
 
 ## Next
 
-- [ ] **T1 — Fix the mojibake in CHANGELOG.md** (`Settingsâ€¦` → `Settings…` in 0.3.0). *tests only*
+- [x] **T1 — Fix the mojibake in CHANGELOG.md** (`Settingsâ€¦` → `Settings…` in 0.3.0). *tests only*
 - [ ] **T2 — Wallpaper per desktop** (PLAN P2, 8.3): a picture or a folder per desktop, set on each switch; Settings › Desktops picks it. *desktop*
 - [ ] **T3 — Random wallpaper from a folder** (8.3): a new picture from the desktop's folder on each switch or once a day; setting "random: off / each switch / daily". *desktop*
 - [ ] **T4 — App rules, core** (P3): a rule list in settings (process name, title contains, class → desktop N or "all desktops"); new windows are moved as they appear. Unit tests for the matching. *tests only* for the matcher, *desktop* for the window hook
