@@ -172,6 +172,7 @@ Goes in **P2** (with the per-desktop wallpaper).
 | Tray icon style: number, name initial, or color dot | P2 |
 | On-screen label on switch: on / off, and how long | P2 |
 | **Done in 0.5.0:** per desktop: show icons, hide all icons, or hide shortcuts only (settings, tray menu, Win+Alt+H) | — |
+| **Done in 0.7.0:** shortcuts per desktop: each desktop item can be kept for some desktops only (Settings › Shortcuts per desktop) | — |
 
 ## 10. Shortcut groups (owner, 2026-12-17)
 

@@ -40,6 +40,7 @@ const ID_HIDE: usize = 15;
 const ID_SETTINGS: usize = 16;
 const ID_TIDY: usize = 19;
 const ID_TIDY_UNDO: usize = 20;
+const ID_ITEMS: usize = 21;
 /// + index in mdcore::icons::MODES
 const ID_ICONS: usize = 30;
 const ID_QUIT: usize = 18;
@@ -280,9 +281,18 @@ impl App {
         // Icons for this desktop (every check: a switch can come from anywhere).
         self.current_id = list.get(index).map(|d| mdcore::desktop::guid_string(&d.id));
         let mode = self.icons_mode();
-        if self.icons_applied.as_deref() != Some(mode.as_str()) {
-            mdcore::icons::apply(&mode, self.base_icons);
-            self.icons_applied = Some(mode);
+        // With items kept for some desktops, every switch changes what is hidden.
+        let key = if self.cfg.desktop_items.is_empty() {
+            mode.clone()
+        } else {
+            format!("{mode}|{}|{}", self.current_id.as_deref().unwrap_or(""), list.len())
+        };
+        if self.icons_applied.as_deref() != Some(key.as_str()) {
+            let existing: Vec<String> = list.iter().map(|d| mdcore::desktop::guid_string(&d.id)).collect();
+            let current = self.current_id.clone().unwrap_or_default();
+            let away = mdcore::icons::elsewhere(&winutil::desktop_dir(), &self.cfg.desktop_items, &current, &existing);
+            mdcore::icons::apply(&mode, self.base_icons, &away);
+            self.icons_applied = Some(key);
         }
         let custom = list.get(index).and_then(|d| d.name.clone());
         let name = self.name_of(index, &custom);
@@ -465,6 +475,7 @@ impl App {
                 add(icons, flags, ID_ICONS + i, &(self.tr.t(&format!("icons.{mode}"), &[]) + &k));
             }
             add(m, MF_POPUP, icons.0 as usize, &self.tr.t("menu.icons", &[]));
+            add(m, MF_STRING, ID_ITEMS, &self.tr.t("menu.items", &[]));
             add(m, MF_SEPARATOR, 0, "");
 
             let go = CreatePopupMenu().ok()?;
@@ -558,7 +569,8 @@ impl App {
             ID_TIDY => self.tidy(),
             ID_TIDY_UNDO => self.tidy_undo(),
             i if (ID_ICONS..ID_ICONS + mdcore::icons::MODES.len()).contains(&i) => self.set_icons_mode(mdcore::icons::MODES[i - ID_ICONS]),
-            ID_SETTINGS => open_settings(),
+            ID_SETTINGS => open_settings(None),
+            ID_ITEMS => open_settings(Some("items")),
             ID_QUIT => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },
@@ -575,9 +587,14 @@ impl App {
 }
 
 /// The settings window is this program with `--settings`, in its own process.
-fn open_settings() {
+fn open_settings(section: Option<&str>) {
     if let Ok(exe) = std::env::current_exe() {
-        if let Err(e) = std::process::Command::new(exe).arg("--settings").spawn() {
+        let mut cmd = std::process::Command::new(exe);
+        cmd.arg("--settings");
+        if let Some(s) = section {
+            cmd.args(["--section", s]);
+        }
+        if let Err(e) = cmd.spawn() {
             winutil::log(&format!("settings: {e}"));
         }
     }
@@ -649,7 +666,7 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         }
         WM_DESTROY => {
             // Leave the desktop as the user had it.
-            with_app(|a| mdcore::icons::apply("show", a.base_icons));
+            with_app(|a| mdcore::icons::apply("show", a.base_icons, &[]));
             with_app(|a| a.remove_tray());
             PostQuitMessage(0);
         }

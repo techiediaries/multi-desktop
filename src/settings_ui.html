@@ -80,6 +80,13 @@
   .num { display: inline-grid; place-items: center; width: 26px; height: 26px; border-radius: 6px; color: #fff; font-weight: 700; font-size: 13px; flex: none; }
   .current { font-size: 12px; color: var(--accent); white-space: nowrap; flex: none; }
   select[data-icons] { width: 230px; flex: none; }
+  /* shortcuts per desktop */
+  table.items { width: 100%; border-collapse: collapse; }
+  table.items th, table.items td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: center; }
+  table.items th:first-child, table.items td:first-child { text-align: start; width: 100%; overflow-wrap: anywhere; }
+  table.items tr:last-child td { border-bottom: none; }
+  table.items .where { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  table.items input { width: 16px; height: 16px; cursor: pointer; }
   code { font-family: "Cascadia Mono", Consolas, monospace; font-size: 12.5px; word-break: break-all; }
   /* save bar */
   #bar {
@@ -125,7 +132,7 @@ let statuses = {};     // shortcut key -> status from Rust
 let recording = null;  // shortcut key being recorded
 let tidyResult = "";  // HTML of the last preview / run
 
-const SECTIONS = ["general", "tray", "shortcuts", "desktops", "groups", "about"];
+const SECTIONS = ["general", "tray", "shortcuts", "desktops", "items", "groups", "about"];
 const ACTIONS = ["go_to", "move_follow", "move_to", "next", "prev", "move_next", "move_prev", "pin", "new_desktop", "toggle_tray", "groups", "toggle_icons"];
 const PER_DESKTOP = new Set(["go_to", "move_follow", "move_to"]);
 const LANG_NAMES = { en: "English", fr: "Français", ar: "العربية", es: "Español" };
@@ -251,6 +258,20 @@ const VIEWS = {
       <div class="card">${list}</div>
       <button class="btn" data-act="create">+ ${esc(t("desktops.new"))}</button>
       <p class="note" style="margin-top:14px"><b>${esc(t("desktops.icons"))}</b> — ${esc(t("desktops.icons_hint"))}</p>`;
+  },
+  items() {
+    const ds = S.desktops;
+    const color = (n) => esc(cfg.colors[(n - 1) % Math.max(cfg.colors.length, 1)] || "#2563eb");
+    const head = ds.map((d) => `<th title="${esc(d.name || t("desktop.default", { n: d.n }))}"><span class="num" style="background:${color(d.n)}">${d.n}</span></th>`).join("");
+    const rows = S.items.map((it) => {
+      const on = cfg.desktop_items[it.name] || [];
+      const live = on.filter((id) => ds.some((d) => d.id === id));
+      const cells = ds.map((d) => `<td><input type="checkbox" data-item="${esc(it.name)}" data-desk="${esc(d.id)}" ${on.includes(d.id) ? "checked" : ""}></td>`).join("");
+      return `<tr><td>${it.folder ? "📁" : /\.(lnk|url)$/i.test(it.name) ? "🔗" : "📄"} ${esc(it.name.replace(/\.(lnk|url)$/i, ""))}</td>${cells}<td class="where">${live.length ? "" : esc(t("items.everywhere"))}</td></tr>`;
+    }).join("");
+    return `<p class="note">${esc(t("items.hint"))}</p>
+      <div class="card">${S.items.length ? `<table class="items"><tr><th></th>${head}<th></th></tr>${rows}</table>` : `<p class="note">${esc(t("items.empty"))}</p>`}</div>
+      <button class="btn" data-act="refreshitems">↻ ${esc(t("items.refresh"))}</button>`;
   },
   groups() {
     return `<p class="note">${esc(t("groups.hint", { key: pretty(cfg.hotkeys.groups) || "—" }))}</p>
@@ -382,6 +403,7 @@ document.addEventListener("click", async (e) => {
       render();
       if (section === "shortcuts") scheduleCheck();
       if (section === "desktops") { S.desktops = await call("desktops"); render(); }
+      if (section === "items") { S.desktops = await call("desktops"); S.items = await call("items"); render(); }
     } else if (d.record) startRecording(d.record);
     else if (d.off) { cfg.hotkeys[d.off] = ""; changed(true); }
     else if (d.default) { cfg.hotkeys[d.default] = S.defaults.hotkeys[d.default]; changed(true); }
@@ -402,6 +424,7 @@ document.addEventListener("click", async (e) => {
       render();
       scheduleCheck();
     } else if (d.act === "create") { S.desktops = await call("create"); render(); }
+    else if (d.act === "refreshitems") { S.desktops = await call("desktops"); S.items = await call("items"); render(); }
     else if (d.act === "addcolor") { cfg.colors.push("#4b5563"); changed(true); }
     else if (d.act === "opengroups") await call("open", { what: "groups", path: cfg.groups_folder });
     else if (d.act === "defaultgroups") { cfg.groups_folder = ""; changed(true); }
@@ -453,6 +476,12 @@ document.addEventListener("change", async (e) => {
       return changed(d.bind === "show_tray" || d.bind === "tray_style");
     }
     if (d.key && !recording) { cfg.hotkeys[d.key] = raw(el.value); return changed(true); }
+    if (d.item) {
+      const list = (cfg.desktop_items[d.item] || []).filter((id) => id !== d.desk);
+      if (el.checked) list.push(d.desk);
+      if (list.length) cfg.desktop_items[d.item] = list; else delete cfg.desktop_items[d.item];
+      return changed(true);
+    }
     if (d.icons) {
       if (el.value === "show") delete cfg.desktop_icons[d.icons]; else cfg.desktop_icons[d.icons] = el.value;
       return changed();

@@ -26,6 +26,9 @@ pub struct Config {
     pub tidy: crate::tidy::TidyOptions,
     /// Icons per desktop, by desktop id: "show", "hide_all", "hide_shortcuts".
     pub desktop_icons: std::collections::BTreeMap<String, String>,
+    /// Desktop items kept for some desktops: file or folder name on the
+    /// desktop → desktop ids. Not listed (or no live desktop) = everywhere.
+    pub desktop_items: std::collections::BTreeMap<String, Vec<String>>,
     pub hotkeys: Hotkeys,
 }
 
@@ -65,6 +68,7 @@ impl Default for Config {
             groups_folder: String::new(),
             tidy: Default::default(),
             desktop_icons: Default::default(),
+            desktop_items: Default::default(),
             hotkeys: Hotkeys::default(),
         }
     }

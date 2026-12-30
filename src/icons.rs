@@ -7,13 +7,17 @@
 //! - "hide_shortcuts": the user's .lnk/.url files get the Hidden attribute.
 //!   The files it hid are listed in `hidden-shortcuts.json`, so they are
 //!   always un-hidden again (on leaving that desktop, on quit, after a crash).
+//!
+//! Desktop items can also belong to some desktops only (`desktop_items` in
+//! the settings): on the other desktops they are hidden the same way.
 
 use crate::winutil::{data_dir, desktop_dir, wide};
 use std::ffi::c_void;
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use windows::core::{w, BOOL, PCWSTR};
 use windows::Win32::Foundation::{HWND, LPARAM, WPARAM};
-use windows::Win32::Storage::FileSystem::{GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN, FILE_FLAGS_AND_ATTRIBUTES, INVALID_FILE_ATTRIBUTES};
+use windows::Win32::Storage::FileSystem::{GetFileAttributesW, SetFileAttributesW, FILE_ATTRIBUTE_HIDDEN, FILE_ATTRIBUTE_SYSTEM, FILE_FLAGS_AND_ATTRIBUTES, INVALID_FILE_ATTRIBUTES};
 use windows::Win32::UI::Shell::{SHChangeNotify, SHCNE_UPDATEDIR, SHCNF_PATHW};
 use windows::Win32::UI::WindowsAndMessaging::{EnumWindows, FindWindowExW, FindWindowW, IsWindowVisible, SendMessageW, WM_COMMAND};
 
@@ -90,58 +94,131 @@ fn refresh(dir: &Path) {
     unsafe { SHChangeNotify(SHCNE_UPDATEDIR, SHCNF_PATHW, Some(w.as_ptr() as *const c_void), None) };
 }
 
-/// Hides the shortcuts (.lnk, .url) of `desktop` that are not hidden yet,
-/// and adds them to the record in `data`. Returns how many it hid.
-pub fn hide_shortcuts_in(desktop: &Path, data: &Path) -> usize {
-    let mut list: Vec<PathBuf> = std::fs::read_to_string(record_path(data))
+fn read_record(data: &Path) -> Vec<PathBuf> {
+    std::fs::read_to_string(record_path(data))
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default();
-    let mut n = 0;
-    for e in std::fs::read_dir(desktop).into_iter().flatten().flatten() {
-        let p = e.path();
-        let ext = p.extension().map(|x| x.to_string_lossy().to_ascii_lowercase());
-        if !matches!(ext.as_deref(), Some("lnk") | Some("url")) {
-            continue;
-        }
-        let Some(a) = attrs(&p) else { continue };
-        if a & FILE_ATTRIBUTE_HIDDEN.0 != 0 {
-            continue; // hidden by the user, or already by us
-        }
-        // Write the record first: a crash must never leave a file hidden
-        // that the record does not know about.
-        list.push(p.clone());
-        if std::fs::write(record_path(data), serde_json::to_string_pretty(&list).unwrap_or_default()).is_err() {
-            list.pop();
-            break;
-        }
-        if set_hidden(&p, true) {
-            n += 1;
-        } else {
-            list.pop();
-        }
-    }
-    let _ = std::fs::write(record_path(data), serde_json::to_string_pretty(&list).unwrap_or_default());
-    if n > 0 {
-        refresh(desktop);
-    }
-    n
+        .unwrap_or_default()
 }
 
-/// Un-hides every file the record lists, then deletes the record.
-pub fn show_shortcuts_in(data: &Path) -> usize {
-    let p = record_path(data);
-    let Some(list) = std::fs::read_to_string(&p).ok().and_then(|s| serde_json::from_str::<Vec<PathBuf>>(&s).ok()) else {
-        return 0;
-    };
-    let n = list.iter().filter(|f| set_hidden(f, false)).count();
-    let _ = std::fs::remove_file(&p);
-    let mut dirs: Vec<&Path> = list.iter().filter_map(|f| f.parent()).collect();
+fn write_record(data: &Path, list: &[PathBuf]) -> bool {
+    if list.is_empty() {
+        let _ = std::fs::remove_file(record_path(data));
+        return true;
+    }
+    std::fs::write(record_path(data), serde_json::to_string_pretty(list).unwrap_or_default()).is_ok()
+}
+
+/// The shortcuts (.lnk, .url) of a desktop folder.
+fn shortcuts(desktop: &Path) -> Vec<PathBuf> {
+    std::fs::read_dir(desktop)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| {
+            let ext = p.extension().map(|x| x.to_string_lossy().to_ascii_lowercase());
+            matches!(ext.as_deref(), Some("lnk") | Some("url"))
+        })
+        .collect()
+}
+
+/// Makes the files hidden by the app exactly `want`: un-hides the ones it
+/// hid before that are not wanted any more, hides the wanted ones. A file
+/// the user hid themselves is never touched. The record in `data` is
+/// written before each file is hidden, so a crash never leaves a file
+/// hidden that the record does not know about. Returns (hidden, shown).
+pub fn sync_hidden(want: &[PathBuf], data: &Path) -> (usize, usize) {
+    let mut list = read_record(data);
+    let mut dirs: Vec<PathBuf> = Vec::new();
+    let mut shown = 0;
+    list.retain(|f| {
+        if want.contains(f) {
+            return true;
+        }
+        if attrs(f).is_none() {
+            return false; // gone (deleted or renamed)
+        }
+        if set_hidden(f, false) {
+            shown += 1;
+            dirs.extend(f.parent().map(Path::to_path_buf));
+            false
+        } else {
+            true
+        }
+    });
+    let mut hidden = 0;
+    if write_record(data, &list) {
+        for p in want {
+            if list.contains(p) {
+                continue;
+            }
+            let Some(a) = attrs(p) else { continue };
+            if a & FILE_ATTRIBUTE_HIDDEN.0 != 0 {
+                continue; // hidden by the user
+            }
+            list.push(p.clone());
+            if !write_record(data, &list) {
+                list.pop();
+                break;
+            }
+            if set_hidden(p, true) {
+                hidden += 1;
+                dirs.extend(p.parent().map(Path::to_path_buf));
+            } else {
+                list.pop();
+            }
+        }
+        write_record(data, &list);
+    }
+    dirs.sort();
     dirs.dedup();
     for d in dirs {
-        refresh(d);
+        refresh(&d);
     }
-    n
+    (hidden, shown)
+}
+
+/// Items kept for some desktops only: those of `items` (name on the desktop
+/// → desktop ids) that do not belong to `current`. Ids of desktops that no
+/// longer exist are ignored, so an item never stays hidden everywhere.
+pub fn elsewhere(desktop: &Path, items: &BTreeMap<String, Vec<String>>, current: &str, existing: &[String]) -> Vec<PathBuf> {
+    items
+        .iter()
+        .filter(|(name, _)| Path::new(name.as_str()).file_name().map(|f| f == name.as_str()).unwrap_or(false))
+        .filter_map(|(name, ids)| {
+            let live: Vec<&String> = ids.iter().filter(|i| existing.contains(i)).collect();
+            if live.is_empty() || live.iter().any(|i| i.as_str() == current) {
+                return None;
+            }
+            Some(desktop.join(name))
+        })
+        .collect()
+}
+
+/// What can be given to desktops: the items of the desktop folder (name,
+/// is a folder), A–Z, without the ones the user hid and Windows' own files.
+pub fn desktop_items(desktop: &Path, data: &Path) -> Vec<(String, bool)> {
+    let ours = read_record(data);
+    let mut v: Vec<(String, bool)> = std::fs::read_dir(desktop)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            let name = e.file_name().to_string_lossy().into_owned();
+            let a = attrs(&p)?;
+            if a & FILE_ATTRIBUTE_SYSTEM.0 != 0 || name.eq_ignore_ascii_case("desktop.ini") {
+                return None;
+            }
+            if a & FILE_ATTRIBUTE_HIDDEN.0 != 0 && !ours.contains(&p) {
+                return None;
+            }
+            Some((name, p.is_dir()))
+        })
+        .collect();
+    v.sort_by_key(|(n, _)| n.to_lowercase());
+    v
 }
 
 fn base_path(data: &Path) -> PathBuf {
@@ -159,10 +236,11 @@ pub fn base_visible_at_start() -> bool {
 }
 
 /// Puts a mode in place. `base_visible`: the user's own setting.
-pub fn apply(mode: &str, base_visible: bool) {
+/// `elsewhere`: the items that belong to other desktops (hidden here).
+pub fn apply(mode: &str, base_visible: bool, elsewhere: &[PathBuf]) {
     let data = data_dir();
     if mode == "hide_all" {
-        show_shortcuts_in(&data);
+        sync_hidden(elsewhere, &data);
         if !base_path(&data).exists() {
             let _ = std::fs::write(base_path(&data), if base_visible { "1" } else { "0" });
         }
@@ -171,39 +249,69 @@ pub fn apply(mode: &str, base_visible: bool) {
     }
     set_icons_visible(base_visible);
     let _ = std::fs::remove_file(base_path(&data));
+    let mut want = elsewhere.to_vec();
     if mode == "hide_shortcuts" {
-        hide_shortcuts_in(&desktop_dir(), &data);
-    } else {
-        show_shortcuts_in(&data);
+        for p in shortcuts(&desktop_dir()) {
+            if !want.contains(&p) {
+                want.push(p);
+            }
+        }
     }
+    sync_hidden(&want, &data);
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[test]
-    fn hides_only_shortcuts_and_restores_exactly_those() {
-        let base = std::env::temp_dir().join(format!("mdesk-icons-{}", std::process::id()));
+    fn temp(name: &str) -> (PathBuf, PathBuf, PathBuf) {
+        let base = std::env::temp_dir().join(format!("mdesk-{name}-{}", std::process::id()));
         let _ = std::fs::remove_dir_all(&base);
         let (desk, data) = (base.join("Desktop"), base.join("data"));
         std::fs::create_dir_all(&desk).unwrap();
         std::fs::create_dir_all(&data).unwrap();
+        (base, desk, data)
+    }
+
+    #[test]
+    fn hides_only_shortcuts_and_restores_exactly_those() {
+        let (base, desk, data) = temp("icons");
         for f in ["a.lnk", "b.url", "c.txt", "mine.lnk"] {
             std::fs::write(desk.join(f), "").unwrap();
         }
         set_hidden(&desk.join("mine.lnk"), true); // hidden by the user before
         let hidden = |f: &str| attrs(&desk.join(f)).unwrap() & FILE_ATTRIBUTE_HIDDEN.0 != 0;
 
-        assert_eq!(hide_shortcuts_in(&desk, &data), 2);
+        assert_eq!(sync_hidden(&shortcuts(&desk), &data), (2, 0));
         assert!(hidden("a.lnk") && hidden("b.url") && !hidden("c.txt"));
-        assert_eq!(hide_shortcuts_in(&desk, &data), 0, "second call changes nothing");
+        assert_eq!(sync_hidden(&shortcuts(&desk), &data), (0, 0), "second call changes nothing");
+        assert_eq!(desktop_items(&desk, &data).len(), 3, "ours are listed, the user's hidden one is not");
 
-        assert_eq!(show_shortcuts_in(&data), 2);
+        // Only b.url wanted now: a.lnk comes back.
+        assert_eq!(sync_hidden(&[desk.join("b.url")], &data), (0, 1));
+        assert!(!hidden("a.lnk") && hidden("b.url"));
+
+        assert_eq!(sync_hidden(&[], &data), (0, 1));
         assert!(!hidden("a.lnk") && !hidden("b.url"));
         assert!(hidden("mine.lnk"), "the user's own hidden file stays hidden");
         assert!(!record_path(&data).exists());
-        assert_eq!(show_shortcuts_in(&data), 0);
         std::fs::remove_dir_all(&base).unwrap();
+    }
+
+    #[test]
+    fn items_of_other_desktops() {
+        let desk = Path::new("D");
+        let ids = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<Vec<_>>();
+        let mut items = BTreeMap::new();
+        items.insert("work.lnk".to_string(), ids(&["A"]));
+        items.insert("games".to_string(), ids(&["B", "C"]));
+        items.insert("old.lnk".to_string(), ids(&["GONE"]));
+        items.insert("all.lnk".to_string(), ids(&[]));
+        items.insert("..\\x.lnk".to_string(), ids(&["B"]));
+        let existing = ids(&["A", "B", "C"]);
+        assert_eq!(elsewhere(desk, &items, "A", &existing), vec![desk.join("games")]);
+        assert_eq!(elsewhere(desk, &items, "C", &existing), vec![desk.join("work.lnk")]);
+        let none: Vec<PathBuf> = vec![];
+        assert_eq!(elsewhere(desk, &items, "X", &[]), none, "no live desktop: shown everywhere");
     }
 }

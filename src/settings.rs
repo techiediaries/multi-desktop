@@ -135,7 +135,14 @@ fn load(st: &mut State) -> Result<Value> {
             "groupsDefault": winutil::groups_root(""),
         },
         "desktops": desktops(st).unwrap_or(json!([])),
+        "items": items(),
     }))
+}
+
+/// The desktop's files and folders, for "Shortcuts per desktop".
+fn items() -> Value {
+    let list = mdcore::icons::desktop_items(&winutil::desktop_dir(), &winutil::data_dir());
+    json!(list.into_iter().map(|(name, folder)| json!({"name": name, "folder": folder})).collect::<Vec<_>>())
 }
 
 fn handle(st: &mut State, msg: &str) -> Value {
@@ -188,6 +195,7 @@ fn handle(st: &mut State, msg: &str) -> Value {
         "startup" => winutil::set_startup(a["on"].as_bool().unwrap_or(false), &tray_exe())
             .map(|_| json!(winutil::startup_enabled())),
         "desktops" => desktops(st),
+        "items" => Ok(items()),
         "rename" => (|| {
             let i = n()?;
             st.api()?.rename(i, a["name"].as_str().unwrap_or("").trim())?;

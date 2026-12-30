@@ -124,5 +124,11 @@
   "icons.hide_shortcuts": "Hide shortcuts only",
   "action.toggle_icons": "Hide / show the icons on this desktop",
   "desktops.icons": "Icons",
-  "desktops.icons_hint": "Hidden icons come back on the other desktops and when Multi-Desktop quits. \"Hide shortcuts only\" marks your .lnk and .url files hidden (if Explorer shows hidden files, they look faded); the shared Public desktop shortcuts stay."
+  "desktops.icons_hint": "Hidden icons come back on the other desktops and when Multi-Desktop quits. \"Hide shortcuts only\" marks your .lnk and .url files hidden (if Explorer shows hidden files, they look faded); the shared Public desktop shortcuts stay.",
+  "nav.items": "Shortcuts per desktop",
+  "menu.items": "Shortcuts per desktop…",
+  "items.hint": "Tick the desktops where an item of the desktop should appear. An item with no box ticked shows on every desktop. Hidden items come back when Multi-Desktop quits.",
+  "items.everywhere": "everywhere",
+  "items.empty": "The desktop folder is empty.",
+  "items.refresh": "Refresh"
 }

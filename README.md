@@ -55,6 +55,10 @@ Each desktop can **show** its icons, **hide all icons**, or **hide shortcuts onl
 - Hide all: Explorer's own "Show desktop icons" switch. Your own setting is kept in `icons-base.txt` while icons are hidden, and put back when Multi-Desktop quits.
 - Hide shortcuts only: your `.lnk` / `.url` files get the Hidden attribute. Exactly which ones is written in `hidden-shortcuts.json` before they are hidden, so they are always un-hidden (other desktops, quit, next start after a crash). Files you had hidden yourself stay hidden. Shortcuts of the shared Public desktop are not touched.
 
+## Shortcuts per desktop
+
+**Settings › Shortcuts per desktop** (or the tray menu) lists every file, folder and shortcut of your desktop with one box per desktop: tick where each one should appear. An item with no box ticked shows everywhere. On the other desktops the app gives the item the Hidden attribute, as "Hide shortcuts only" does, and keeps a record so it always comes back (when the app quits, after a crash, or when the desktop it belonged to is removed). Items on the shared Public desktop cannot be hidden.
+
 ## Settings
 
 **Settingsâ€¦** in the tray menu (or `mdesk settings`, or `multi-desktop.exe --settings [--section shortcuts]`) opens the settings window: language, start with Windows, tray icon and colors, the label, every shortcut (click âº and press the keys; it says if a shortcut is free, in use, taken by another program or used twice), desktop names, the groups folder. **Save** applies the changes at once.

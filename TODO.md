@@ -4,7 +4,7 @@ Backlog, in order: one item = one commit (and a release when it is a feature).
 The plan and the reasons are in `PLAN.md`. Each item says what it needs:
 *tests only* (cargo test / build, no screen), *desktop* (run the app on this PC), *owner* (a decision first).
 
-Done so far (v0.6.1): P0 spike, P1 core + tray, the label, settings window, groups menu (G1), tidy (G6a), icons per desktop, shortcuts in the tray menu.
+Done so far (v0.6.1): P0 spike, P1 core + tray, the label, settings window, groups menu (G1), tidy (G6a), icons per desktop, shortcuts in the tray menu, shortcuts per desktop (0.7.0).
 
 ## Next
 
