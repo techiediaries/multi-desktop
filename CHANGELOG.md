@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.7.0] - 2026-12-30
+
+### Added
+- Shortcuts per desktop: each file, folder or shortcut of the desktop can be shown on some desktops only (Settings › Shortcuts per desktop, also in the tray menu). Hidden on the others with a record, so it always comes back.
+
 ## [0.6.1] - 2026-12-28
 
 ### Added
