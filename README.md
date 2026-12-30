@@ -2,7 +2,7 @@
 
 Adds what Windows 10's virtual desktops leave out: shortcuts to go to desktop N, move a window and follow it, the desktop number in the tray, and a short on-screen label on each switch. It drives **Windows' own desktops** (the ones Task View shows), not imitations. The full plan is in [PLAN.md](PLAN.md).
 
-Prototype **0.5.0**: PLAN.md phases P0, P1 and P4 (settings window), the on-screen label, icons per desktop, the shortcut groups menu (G1) and Tidy the desktop (G6a). Windows 10 2004â€“22H2 (builds 19041â€“19045).
+Prototype **0.5.0**: PLAN.md phases P0, P1 and P4 (settings window), the on-screen label, icons per desktop, the shortcut groups menu (G1) and Tidy the desktop (G6a). Windows 10 2004–22H2 (builds 19041–19045).
 
 ## Run
 
@@ -18,32 +18,32 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 
 | Shortcut | Action |
 |---|---|
-| Ctrl+Win+Alt+1â€¦9 | Go to desktop N |
-| Ctrl+Win+Alt+Shift+1â€¦9 | Move the active window to desktop N and follow it |
-| Win+Alt+â† / â†’ | Previous / next desktop (wraps around) |
-| Win+Alt+Shift+â† / â†’ | Move the active window to the previous / next desktop and follow it |
+| Alt+1…9 | Go to desktop N |
+| Alt+Shift+1…9 | Move the active window to desktop N and follow it |
+| Win+Alt+← / → | Previous / next desktop (wraps around) |
+| Win+Alt+Shift+← / → | Move the active window to the previous / next desktop and follow it |
 | Win+Alt+P | Show the active window on all desktops (again: undo) |
 | Win+Alt+N | New desktop |
 | Win+Alt+I | Hide / show the tray icon |
 | Win+Alt+S | Shortcut groups menu at the mouse |
 | Win+Alt+H | Hide / show the icons on this desktop |
 
-Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1â€¦9 is taken by Windows. `mdesk hotkeys` shows which shortcuts are free on a PC.
+Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 and Win+Shift+1…9 are taken by Windows. Alt+1…9 is easy to remember (Alt + the desktop number; add Shift to take the window along), but while Multi-Desktop runs, programs that use Alt+number themselves (for example the Office Quick Access Toolbar) do not get it: pick another one in Settings › Shortcuts if you need it. `mdesk hotkeys` shows which shortcuts are free on a PC; `mdesk hotkeys alt+1 win+f5` checks the ones you give.
 
 Tray icon: left click = next desktop, right click = menu (shortcut groups, go to, move or pin the last active window, new, remove, hide icon, settings, quit). Each menu item shows its shortcut on the right, as set in Settings.
 
 ## Shortcut groups
 
-Put folders, subfolders and shortcuts in `Desktop\Groups` (made on first use; setting `groups_folder` to use another folder). **Win+Alt+S**, or **Shortcut groups** in the tray menu, shows them as a cascading menu: subfolders open as submenus, every item has its own icon, and each level starts with "Open â€¦" to open that folder in Explorer. They are real folders: nothing is lost if the app is closed. Boxes on the desktop come next (PLAN.md section 10).
+Put folders, subfolders and shortcuts in `Desktop\Groups` (made on first use; setting `groups_folder` to use another folder). **Win+Alt+S**, or **Shortcut groups** in the tray menu, shows them as a cascading menu: subfolders open as submenus, every item has its own icon, and each level starts with "Open …" to open that folder in Explorer. They are real folders: nothing is lost if the app is closed. Boxes on the desktop come next (PLAN.md section 10).
 
 ### Tidy the desktop
 
-One click â€” **Tidy the desktop** in the tray menu, **Tidy now** in Settings â€º Shortcut groups, or `mdesk tidy` â€” moves desktop items into subfolders of the groups folder:
+One click — **Tidy the desktop** in the tray menu, **Tidy now** in Settings › Shortcut groups, or `mdesk tidy` — moves desktop items into subfolders of the groups folder:
 
 | Sort | Folders |
 |---|---|
-| by letter | `A`, `B`, â€¦ `0-9`, `#` (accents folded: Ã‰ â†’ E) |
-| by month added | `2026-11`, `2026-12`, â€¦ |
+| by letter | `A`, `B`, … `0-9`, `#` (accents folded: É → E) |
+| by month added | `2026-11`, `2026-12`, … |
 | by type | Shortcuts, Programs, Documents, Images, Videos, Music, Archives, Folders, Other |
 
 Shortcuts always move; other files and folders only if switched on. The groups folder itself never moves, and nothing is overwritten (`name (2)`). Every tidy is saved in `%APPDATA%\multi-desktop\tidy-history`, and **Undo the last tidy** puts everything back. `mdesk tidy --preview` (or **Preview** in Settings) shows what would move without moving anything. Shortcuts on the shared Public desktop stay (moving them needs admin rights).
@@ -61,7 +61,7 @@ Each desktop can **show** its icons, **hide all icons**, or **hide shortcuts onl
 
 ## Settings
 
-**Settingsâ€¦** in the tray menu (or `mdesk settings`, or `multi-desktop.exe --settings [--section shortcuts]`) opens the settings window: language, start with Windows, tray icon and colors, the label, every shortcut (click âº and press the keys; it says if a shortcut is free, in use, taken by another program or used twice), desktop names, the groups folder. **Save** applies the changes at once.
+**Settings…** in the tray menu (or `mdesk settings`, or `multi-desktop.exe --settings [--section shortcuts]`) opens the settings window: language, start with Windows, tray icon and colors, the label, every shortcut (click ⏺ and press the keys; it says if a shortcut is free, in use, taken by another program or used twice), desktop names, the groups folder. **Save** applies the changes at once.
 
 Everything is kept in `%APPDATA%\multi-desktop\config.json`, which can also be edited by hand (then Save in the window, or restart the app). A missing key takes its default.
 
@@ -74,7 +74,7 @@ Everything is kept in `%APPDATA%\multi-desktop\config.json`, which can also be e
 | `osd`, `osd_ms` | `true`, `900` | On-screen label and how long it stays (ms) |
 | `colors` | 8 colors | Tray icon and label color per desktop, repeating |
 | `groups_folder` | `""` | Shortcut groups folder; empty = `Desktop\Groups` |
-| `hotkeys.*` | see above | `{n}` = 1â€¦9; `""` turns a shortcut off |
+| `hotkeys.*` | see above | `{n}` = 1…9; `""` turns a shortcut off |
 
 Errors go to `%APPDATA%\multi-desktop\log.txt`.
 
@@ -94,15 +94,15 @@ mdesk tidy --undo             undo the last tidy
 
 ## How it works
 
-- `src/desktop/` â€” one interface, `DesktopApi`, for every Windows version. `win10.rs` uses the shell's own (undocumented) virtual desktop interfaces; `open()` picks the implementation from the build number, so Windows 11 is a second file later.
-- `src/main.rs` â€” tray app: a hidden window for shortcuts, tray and menu; a 250 ms check notices desktop changes made any way (shortcuts, Win+Ctrl+arrows, Task View, touchpad) and reconnects if Explorer restarts.
-- `src/osd.rs`, `src/icon.rs` â€” the label and the tray icon, drawn at run time.
-- `src/groups.rs`, `src/groups_menu.rs` â€” the shortcut groups: reading the folders, and the cascading menu.
+- `src/desktop/` — one interface, `DesktopApi`, for every Windows version. `win10.rs` uses the shell's own (undocumented) virtual desktop interfaces; `open()` picks the implementation from the build number, so Windows 11 is a second file later.
+- `src/main.rs` — tray app: a hidden window for shortcuts, tray and menu; a 250 ms check notices desktop changes made any way (shortcuts, Win+Ctrl+arrows, Task View, touchpad) and reconnects if Explorer restarts.
+- `src/osd.rs`, `src/icon.rs` — the label and the tray icon, drawn at run time.
+- `src/groups.rs`, `src/groups_menu.rs` — the shortcut groups: reading the folders, and the cascading menu.
 - `src/icons.rs` — icons per desktop: Explorer's show/hide switch and hidden shortcuts, with their records.
-- `src/tidy.rs` â€” Tidy the desktop: plan, apply with a saved record, undo.
-- `src/settings.rs`, `src/settings_ui.html` â€” the settings window: an HTML page in WebView2 (wry + tao, no Tauri), talking to Rust by messages; it tells the running tray app to reload, and to release its shortcuts while one is being recorded.
-- `src/i18n.rs`, `locales/*.json` â€” texts by key; adding a language = one JSON file and one line.
-- `src/bin/mdesk.rs` â€” command line.
+- `src/tidy.rs` — Tidy the desktop: plan, apply with a saved record, undo.
+- `src/settings.rs`, `src/settings_ui.html` — the settings window: an HTML page in WebView2 (wry + tao, no Tauri), talking to Rust by messages; it tells the running tray app to reload, and to release its shortcuts while one is being recorded.
+- `src/i18n.rs`, `locales/*.json` — texts by key; adding a language = one JSON file and one line.
+- `src/bin/mdesk.rs` — command line.
 
 `cargo test` runs the unit tests (shortcut parsing, every language has every key).
 

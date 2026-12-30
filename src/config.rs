@@ -79,8 +79,9 @@ impl Default for Config {
 impl Default for Hotkeys {
     fn default() -> Self {
         Self {
-            go_to: "ctrl+win+alt+{n}".into(),
-            move_follow: "ctrl+win+alt+shift+{n}".into(),
+            // Easy to remember: Alt + the desktop's number (Shift: take the window along).
+            go_to: "alt+{n}".into(),
+            move_follow: "alt+shift+{n}".into(),
             move_to: String::new(),
             next: "win+alt+right".into(),
             prev: "win+alt+left".into(),

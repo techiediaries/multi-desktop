@@ -63,7 +63,7 @@ fn run() -> Result<()> {
             println!("mdesk {}", env!("CARGO_PKG_VERSION"));
             return Ok(());
         }
-        "hotkeys" => return hotkeys(),
+        "hotkeys" => return hotkeys(&args[1..]),
         "settings" => {
             let exe = std::env::current_exe()?.with_file_name("multi-desktop.exe");
             std::process::Command::new(&exe).arg("--settings").spawn().with_context(|| format!("cannot start {}", exe.display()))?;
@@ -239,13 +239,22 @@ fn spike(api: &dyn DesktopApi, full: bool) -> Result<()> {
 }
 
 /// Tries each candidate shortcut with RegisterHotKey and releases it.
-fn hotkeys() -> Result<()> {
+/// Which shortcuts are free on this PC: the defaults and a few others, or
+/// only the ones given (`mdesk hotkeys alt+1 win+f1`).
+fn hotkeys(only: &[String]) -> Result<()> {
+    if !only.is_empty() {
+        return check_hotkeys(only);
+    }
     let mut candidates: Vec<String> =
         hotkey::bindings(&Config::default().hotkeys).into_iter().map(|(_, s)| s).collect();
     candidates.extend(
         ["win+alt+1", "ctrl+alt+1", "ctrl+win+1", "win+alt+m", "win+alt+g", "win+alt+s", "win+alt+d", "win+alt+space"]
             .map(String::from),
     );
+    check_hotkeys(&candidates)
+}
+
+fn check_hotkeys(candidates: &[String]) -> Result<()> {
     for (i, s) in candidates.iter().enumerate() {
         let (m, k) = hotkey::parse(s)?;
         let id = 100 + i as i32;

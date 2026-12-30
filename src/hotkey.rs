@@ -157,7 +157,8 @@ mod tests {
     #[test]
     fn expands_one_shortcut_per_desktop() {
         let b = bindings(&Hotkeys::default());
-        assert!(b.contains(&(Action::GoTo(2), "ctrl+win+alt+3".into())));
+        assert!(b.contains(&(Action::GoTo(2), "alt+3".into())));
+        assert!(b.contains(&(Action::MoveFollow(2), "alt+shift+3".into())));
         assert_eq!(b.iter().filter(|(a, _)| matches!(a, Action::GoTo(_))).count(), 9);
         assert!(!b.iter().any(|(a, _)| matches!(a, Action::MoveTo(_)))); // off by default
     }
