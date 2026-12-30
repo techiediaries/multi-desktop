@@ -1,5 +1,16 @@
 # Changelog
 
+## [0.8.0] - 2026-12-30
+
+### Changed
+- Default shortcuts, easier to remember: Alt+1…9 goes to desktop N, Alt+Shift+1…9 moves the active window there (were Ctrl+Win+Alt+1…9 and Ctrl+Win+Alt+Shift+1…9). Saved settings keep their own shortcuts.
+
+### Added
+- `mdesk hotkeys <shortcut>…` checks the shortcuts given.
+
+### Fixed
+- Broken characters in README.md and CHANGELOG.md.
+
 ## [0.7.0] - 2026-12-30
 
 ### Added
