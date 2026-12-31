@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.10.0] - 2027-01-01
+
+### Added
+- Tray menu: **Recent shortcuts** (recently added on the desktop and in the groups; recently opened from the app's menus), a **Keyboard shortcuts** guide (every shortcut that is on, and the full guide), and **↻ Refresh** (settings, icons and desktop redrawn, menu opened again).
+- `mdesk recent` prints the recent lists.
+
 ## [0.9.0] - 2026-12-31
 
 ### Added
