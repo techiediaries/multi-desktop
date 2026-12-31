@@ -45,6 +45,9 @@ const ID_TIDY: usize = 19;
 const ID_TIDY_UNDO: usize = 20;
 const ID_ITEMS: usize = 21;
 const ID_HELP: usize = 22;
+const ID_REFRESH: usize = 23;
+/// How many items each recent list shows.
+const RECENT: usize = 8;
 /// + index in mdcore::icons::MODES
 const ID_ICONS: usize = 30;
 const ID_QUIT: usize = 18;
@@ -431,6 +434,16 @@ impl App {
         }
     }
 
+    /// Refresh: read the settings again, apply the icons of this desktop,
+    /// redraw the desktop, then open the menu again with fresh lists.
+    fn refresh(&mut self) {
+        self.load_settings();
+        unsafe {
+            SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
+            let _ = PostMessageW(Some(self.hwnd), WM_TRAY, WPARAM(0), LPARAM(WM_RBUTTONUP as isize));
+        }
+    }
+
     // ---- menu ----
 
     /// Only the shortcut groups, for the groups shortcut.
@@ -441,6 +454,25 @@ impl App {
         Some(menu)
     }
 
+    /// Recent shortcuts: the newest on the desktop and in the groups, and the
+    /// last ones opened from these menus. Uses the groups menu's ids, so
+    /// build_groups_menu comes first.
+    fn build_recent_menu(&mut self) -> Option<HMENU> {
+        let root = winutil::groups_root(&self.cfg.groups_folder);
+        let added = mdcore::recent::added(&winutil::desktop_dir(), &root, RECENT);
+        let opened = mdcore::recent::opened(&winutil::data_dir(), RECENT);
+        let (h_added, h_opened, none) =
+            (self.tr.t("menu.recent_added", &[]), self.tr.t("menu.recent_opened", &[]), self.tr.t("menu.recent_none", &[]));
+        let gm = self.groups.as_mut()?;
+        unsafe {
+            let menu = CreatePopupMenu().ok()?;
+            gm.add_list(menu, &h_added, &added, &none);
+            let _ = AppendMenuW(menu, MF_SEPARATOR, 0, PCWSTR::null());
+            gm.add_list(menu, &h_opened, &opened, &none);
+            Some(menu)
+        }
+    }
+
     /// "\tWin+Alt+S": a menu item's shortcut, shown on the right. Empty if off.
     fn key(&self, shortcut: &str, n: Option<usize>) -> String {
         let p = hotkey::pretty(shortcut, n);
@@ -449,6 +481,7 @@ impl App {
 
     fn build_menu(&mut self) -> Option<HMENU> {
         let groups = self.build_groups_menu();
+        let recent = self.build_recent_menu();
         let api = self.api()?;
         let list = api.list().ok()?;
         let cur = api.current_index().ok()?;
@@ -466,6 +499,25 @@ impl App {
             if let Some(g) = groups {
                 add(m, MF_POPUP, g.0 as usize, &(self.tr.t("menu.groups", &[]) + &self.key(&hk.groups, None)));
             }
+            if let Some(r) = recent {
+                add(m, MF_POPUP, r.0 as usize, &self.tr.t("menu.recent", &[]));
+            }
+            // Keyboard shortcuts guide: every shortcut that is on, then the full guide.
+            let keys = CreatePopupMenu().ok()?;
+            let all = [
+                ("go_to", &hk.go_to), ("move_follow", &hk.move_follow), ("move_to", &hk.move_to), ("next", &hk.next),
+                ("prev", &hk.prev), ("move_next", &hk.move_next), ("move_prev", &hk.move_prev), ("pin", &hk.pin),
+                ("new_desktop", &hk.new_desktop), ("groups", &hk.groups), ("toggle_icons", &hk.toggle_icons), ("toggle_tray", &hk.toggle_tray),
+            ];
+            for (name, sc) in all {
+                if !sc.is_empty() {
+                    add(keys, MF_STRING, 0, &(self.tr.t(&format!("action.{name}"), &[]) + &self.key(sc, None)));
+                }
+            }
+            add(keys, MF_SEPARATOR, 0, "");
+            add(keys, MF_STRING, ID_HELP, &self.tr.t("menu.keys_guide", &[]));
+            add(m, MF_POPUP, keys.0 as usize, &self.tr.t("menu.keys", &[]));
+            add(m, MF_STRING, ID_REFRESH, &self.tr.t("menu.refresh", &[]));
             let mode = self.tr.t(&format!("tidy.mode.{}", self.cfg.tidy.mode), &[]);
             add(m, MF_STRING, ID_TIDY, &self.tr.t("menu.tidy", &[("mode", &mode)]));
             let can_undo = mdcore::tidy::last(&winutil::data_dir()).is_some();
@@ -577,14 +629,18 @@ impl App {
             ID_SETTINGS => open_settings(None),
             ID_ITEMS => open_settings(Some("items")),
             ID_HELP => open_settings(Some("help")),
+            ID_REFRESH => self.refresh(),
             ID_QUIT => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },
             i if (ID_GO..ID_MOVE).contains(&i) => self.switch(i - ID_GO, None),
             i if (ID_MOVE..ID_GROUP).contains(&i) => self.move_window(w, i - ID_MOVE, false),
             i if i >= ID_GROUP => {
-                if let Some(p) = self.groups.as_ref().and_then(|g| g.path_for(i)) {
-                    open_path(p)
+                if let Some(p) = self.groups.as_ref().and_then(|g| g.path_for(i)).cloned() {
+                    open_path(&p);
+                    if p.is_file() {
+                        mdcore::recent::record(&winutil::data_dir(), &p);
+                    }
                 }
             }
             _ => {}

@@ -164,5 +164,12 @@
   "help.why5": "Tidy the desktop in one click, with undo, and reach every shortcut from a menu.",
   "help.why6": "Pin a window to all desktops with one key, wrap from the last desktop to the first.",
   "help.why7": "It uses the real Windows desktops: Task View, Alt+Tab and Windows' own keys keep working, and nothing changes if you quit it.",
-  "menu.help": "Help and tips…"
+  "menu.help": "Help and tips…",
+  "menu.recent": "Recent shortcuts",
+  "menu.recent_added": "Recently added",
+  "menu.recent_opened": "Recently opened",
+  "menu.recent_none": "    (none yet)",
+  "menu.keys": "Keyboard shortcuts",
+  "menu.keys_guide": "Open the full guide…",
+  "menu.refresh": "↻ Refresh"
 }

@@ -2,7 +2,7 @@
 
 Adds what Windows 10's virtual desktops leave out: shortcuts to go to desktop N, move a window and follow it, the desktop number in the tray, and a short on-screen label on each switch. It drives **Windows' own desktops** (the ones Task View shows), not imitations. The full plan is in [PLAN.md](PLAN.md).
 
-Version **0.9.0** (still 0.x: not called stable yet). Windows 10 2004–22H2 (builds 19041–19045).
+Version **0.10.0** (still 0.x: not called stable yet). Windows 10 2004–22H2 (builds 19041–19045).
 
 ## Why use it instead of Windows alone
 
@@ -46,7 +46,11 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 
 Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 and Win+Shift+1…9 are taken by Windows. After an Alt or Win shortcut the app taps an unused key (as AutoHotkey does), so releasing Alt does not open the menu bar of the program in front and Alt+Shift does not switch the keyboard layout. Alt+1…9 is easy to remember (Alt + the desktop number; add Shift to take the window along), but while Multi-Desktop runs, programs that use Alt+number themselves (for example the Office Quick Access Toolbar) do not get it: pick another one in Settings › Shortcuts if you need it. `mdesk hotkeys` shows which shortcuts are free on a PC; `mdesk hotkeys alt+1 win+f5` checks the ones you give.
 
-Tray icon: left click = next desktop, right click = menu (shortcut groups, go to, move or pin the last active window, new, remove, hide icon, settings, quit). Each menu item shows its shortcut on the right, as set in Settings.
+Tray icon: left click = next desktop, right click = menu (shortcut groups, go to, move or pin the last active window, new, remove, hide icon, settings, quit). Each menu item shows its shortcut on the right, as set in Settings. The menu also has:
+
+- **Recent shortcuts**: the 8 newest shortcuts on the desktop and in the groups folder (*Recently added*, by the date the file was created), and the 8 last opened from Multi-Desktop's menus (*Recently opened*, kept in `recent-opened.json`). Click one to open it. `mdesk recent` prints both lists.
+- **Keyboard shortcuts**: every shortcut that is on, with its keys, and *Open the full guide…* (the Help page).
+- **↻ Refresh**: reads the settings again, applies this desktop's icons, redraws the desktop, and opens the menu again with fresh lists.
 
 ## Shortcut groups
 
@@ -108,6 +112,7 @@ mdesk hotkeys                 check which shortcuts are free
 mdesk settings                open the settings window
 mdesk tidy [--preview] [--by letter|month|type] [--files] [--folders]
 mdesk tidy --undo             undo the last tidy
+mdesk recent                  the recent shortcuts the tray menu shows
 ```
 
 ## How it works

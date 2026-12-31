@@ -24,6 +24,7 @@ const HELP: &str = "mdesk — Multi-Desktop command line
   mdesk tidy [--preview] [--by letter|month|type] [--files] [--folders]
                              tidy the desktop into the groups folder
   mdesk tidy --undo          undo the last tidy
+  mdesk recent               the recent shortcuts the tray menu shows
   mdesk version";
 
 fn main() {
@@ -64,6 +65,19 @@ fn run() -> Result<()> {
             return Ok(());
         }
         "hotkeys" => return hotkeys(&args[1..]),
+        "recent" => {
+            let cfg = Config::load().0;
+            let root = mdcore::winutil::groups_root(&cfg.groups_folder);
+            println!("Recently added:");
+            for p in mdcore::recent::added(&mdcore::winutil::desktop_dir(), &root, 8) {
+                println!("  {}", p.display());
+            }
+            println!("Recently opened (from Multi-Desktop's menus):");
+            for p in mdcore::recent::opened(&mdcore::winutil::data_dir(), 8) {
+                println!("  {}", p.display());
+            }
+            return Ok(());
+        }
         "settings" => {
             let exe = std::env::current_exe()?.with_file_name("multi-desktop.exe");
             std::process::Command::new(&exe).arg("--settings").spawn().with_context(|| format!("cannot start {}", exe.display()))?;

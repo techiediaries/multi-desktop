@@ -164,5 +164,12 @@
   "help.why5": "Ranger le bureau en un clic, avec annulation, et atteindre chaque raccourci depuis un menu.",
   "help.why6": "Épingler une fenêtre sur tous les bureaux d’une touche, passer du dernier bureau au premier.",
   "help.why7": "Il utilise les vrais bureaux de Windows : la vue des tâches, Alt+Tab et les touches de Windows continuent de marcher, et rien ne change si vous le fermez.",
-  "menu.help": "Aide et astuces…"
+  "menu.help": "Aide et astuces…",
+  "menu.recent": "Raccourcis récents",
+  "menu.recent_added": "Ajoutés récemment",
+  "menu.recent_opened": "Ouverts récemment",
+  "menu.recent_none": "    (aucun pour l’instant)",
+  "menu.keys": "Raccourcis clavier",
+  "menu.keys_guide": "Ouvrir le guide complet…",
+  "menu.refresh": "↻ Actualiser"
 }

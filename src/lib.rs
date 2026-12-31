@@ -6,6 +6,7 @@ pub mod groups;
 pub mod hotkey;
 pub mod i18n;
 pub mod icons;
+pub mod recent;
 pub mod tidy;
 pub mod winutil;
 

@@ -122,6 +122,19 @@ impl GroupsMenu {
         }
     }
 
+    /// A grey header, then `files` with their icons (or a grey `empty`
+    /// line). For the recent lists; ids continue those of the groups.
+    pub fn add_list(&mut self, menu: HMENU, header: &str, files: &[PathBuf], empty: &str) {
+        self.add(menu, header, None, 0, None, true);
+        if files.is_empty() {
+            self.add(menu, empty, None, 0, None, true);
+        }
+        for p in files {
+            let id = self.command_for(p.clone());
+            self.add(menu, &format!("    {}", label(p)), Some(p), id, None, false);
+        }
+    }
+
     fn command_for(&mut self, path: PathBuf) -> usize {
         self.paths.push(path);
         self.first_id + self.paths.len() - 1
