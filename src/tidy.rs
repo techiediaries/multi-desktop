@@ -133,7 +133,9 @@ fn free_path(dir: &Path, file_name: &str, is_dir: bool, taken: &[PathBuf]) -> Pa
 }
 
 /// What a run would move. `kind_name` gives the folder name of a kind.
-pub fn plan(desktop: &Path, root: &Path, opts: &TidyOptions, kind_name: &dyn Fn(&str) -> String) -> Result<Vec<Move>> {
+/// `keep`: names left where they are (items kept for some desktops: moving
+/// them would lose that setting).
+pub fn plan(desktop: &Path, root: &Path, opts: &TidyOptions, keep: &[String], kind_name: &dyn Fn(&str) -> String) -> Result<Vec<Move>> {
     if !["letter", "month", "type"].contains(&opts.mode.as_str()) {
         bail!("unknown tidy mode \"{}\"", opts.mode);
     }
@@ -147,6 +149,9 @@ pub fn plan(desktop: &Path, root: &Path, opts: &TidyOptions, kind_name: &dyn Fn(
     for e in entries {
         let Ok(md) = e.metadata() else { continue };
         if md.file_attributes() & (HIDDEN | SYSTEM) != 0 {
+            continue;
+        }
+        if keep.iter().any(|k| *k == e.file_name().to_string_lossy()) {
             continue;
         }
         let path = e.path();
@@ -324,8 +329,11 @@ mod tests {
         std::fs::write(root.join("B").join("Bank.lnk"), "already here").unwrap();
 
         let names = |k: &str| k.to_string();
+        // An item kept for some desktops stays where it is.
+        let kept = plan(&desk, &root, &TidyOptions::default(), &["Zed.lnk".to_string()], &names).unwrap();
+        assert!(kept.iter().all(|m| !m.from.ends_with("Zed.lnk")) && kept.len() == 2);
         // Shortcuts only: the text file, the folder and Groups stay.
-        let moves = plan(&desk, &root, &TidyOptions::default(), &names).unwrap();
+        let moves = plan(&desk, &root, &TidyOptions::default(), &[], &names).unwrap();
         let tos: Vec<_> = moves.iter().map(|m| m.to.strip_prefix(&root).unwrap().to_path_buf()).collect();
         assert_eq!(tos, vec![PathBuf::from(r"B\Bank (2).lnk"), PathBuf::from(r"B\bible.url"), PathBuf::from(r"Z\Zed.lnk")]);
 
@@ -355,7 +363,7 @@ mod tests {
             std::fs::write(desk.join(f), "").unwrap();
         }
         let opts = TidyOptions { mode: "type".into(), include_files: true, include_folders: true };
-        let moves = plan(&desk, &root, &opts, &|k| format!("[{k}]")).unwrap();
+        let moves = plan(&desk, &root, &opts, &[], &|k| format!("[{k}]")).unwrap();
         let s = summarize(&root, &moves);
         let got: Vec<_> = s.buckets.keys().cloned().collect();
         assert_eq!(got, vec!["[documents]", "[folders]", "[images]", "[other]", "[shortcuts]"]);
@@ -367,6 +375,7 @@ mod tests {
 /// the folder names of the current language.
 pub fn plan_for(cfg: &crate::config::Config, tr: &crate::i18n::I18n) -> Result<(PathBuf, Vec<Move>)> {
     let root = crate::winutil::groups_root(&cfg.groups_folder);
-    let moves = plan(&crate::winutil::desktop_dir(), &root, &cfg.tidy, &|k| tr.t(&format!("tidy.kind.{k}"), &[]))?;
+    let keep: Vec<String> = cfg.desktop_items.iter().filter(|(_, ids)| !ids.is_empty()).map(|(n, _)| n.clone()).collect();
+    let moves = plan(&crate::winutil::desktop_dir(), &root, &cfg.tidy, &keep, &|k| tr.t(&format!("tidy.kind.{k}"), &[]))?;
     Ok((root, moves))
 }

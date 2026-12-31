@@ -236,6 +236,11 @@ fn handle(st: &mut State, msg: &str) -> Value {
 }
 
 /// `section`: the page to open on (general, tray, shortcuts, desktops, groups, about).
+/// A page asked for by a second start while the window is open.
+fn section_file() -> std::path::PathBuf {
+    winutil::data_dir().join("settings-section.txt")
+}
+
 pub fn run(section: Option<String>) {
     let (cfg, _) = Config::load();
     let tr = I18n::new(&cfg.language);
@@ -244,6 +249,10 @@ pub fn run(section: Option<String>) {
         // One settings window: a second start brings the first to the front.
         let _m = CreateMutexW(None, false, w!("Local\\MultiDesktop.Settings"));
         if GetLastError() == ERROR_ALREADY_EXISTS {
+            // The open window reads this when it gets the focus.
+            if let Some(s) = &section {
+                let _ = std::fs::write(section_file(), s);
+            }
             let t = winutil::wide(&title);
             if let Ok(h) = FindWindowW(PCWSTR::null(), PCWSTR(t.as_ptr())) {
                 let _ = SetForegroundWindow(h);
@@ -295,6 +304,13 @@ pub fn run(section: Option<String>) {
             Event::UserEvent(msg) => {
                 let reply = handle(&mut st, &msg);
                 let _ = webview.evaluate_script(&format!("window.__reply({reply})"));
+            }
+            Event::WindowEvent { event: WindowEvent::Focused(true), .. } => {
+                if let Ok(s) = std::fs::read_to_string(section_file()) {
+                    let _ = std::fs::remove_file(section_file());
+                    let s = serde_json::to_string(s.trim()).unwrap_or_default();
+                    let _ = webview.evaluate_script(&format!("window.__goto && window.__goto({s})"));
+                }
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => {
                 // Never leave the tray app without its shortcuts.

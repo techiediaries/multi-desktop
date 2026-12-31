@@ -19,7 +19,10 @@ use windows::core::{w, PCWSTR};
 use windows::Win32::Foundation::*;
 use windows::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows::Win32::System::Threading::CreateMutexW;
-use windows::Win32::UI::Input::KeyboardAndMouse::{RegisterHotKey, UnregisterHotKey};
+use windows::Win32::UI::Input::KeyboardAndMouse::{
+    RegisterHotKey, SendInput, UnregisterHotKey, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYBD_EVENT_FLAGS, KEYEVENTF_KEYUP, MOD_ALT,
+    MOD_WIN, VIRTUAL_KEY,
+};
 use windows::Win32::UI::Shell::*;
 use windows::Win32::UI::WindowsAndMessaging::*;
 
@@ -41,6 +44,7 @@ const ID_SETTINGS: usize = 16;
 const ID_TIDY: usize = 19;
 const ID_TIDY_UNDO: usize = 20;
 const ID_ITEMS: usize = 21;
+const ID_HELP: usize = 22;
 /// + index in mdcore::icons::MODES
 const ID_ICONS: usize = 30;
 const ID_QUIT: usize = 18;
@@ -508,6 +512,7 @@ impl App {
             add(m, MF_SEPARATOR, 0, "");
             add(m, MF_STRING, ID_HIDE, &self.tr.t("menu.hide_tray", &[("key", &hotkey::pretty(&hk.toggle_tray, None))]));
             add(m, MF_STRING, ID_SETTINGS, &self.tr.t("menu.settings", &[]));
+            add(m, MF_STRING, ID_HELP, &self.tr.t("menu.help", &[]));
             add(m, MF_SEPARATOR, 0, "");
             add(m, MF_STRING, ID_QUIT, &self.tr.t("menu.quit", &[]));
             Some(m)
@@ -571,6 +576,7 @@ impl App {
             i if (ID_ICONS..ID_ICONS + mdcore::icons::MODES.len()).contains(&i) => self.set_icons_mode(mdcore::icons::MODES[i - ID_ICONS]),
             ID_SETTINGS => open_settings(None),
             ID_ITEMS => open_settings(Some("items")),
+            ID_HELP => open_settings(Some("help")),
             ID_QUIT => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },
@@ -583,6 +589,18 @@ impl App {
             }
             _ => {}
         }
+    }
+}
+
+/// Taps vk 0xE8 (not given to any key): see WM_HOTKEY.
+fn mask_key() {
+    let key = |flags| INPUT {
+        r#type: INPUT_KEYBOARD,
+        Anonymous: INPUT_0 { ki: KEYBDINPUT { wVk: VIRTUAL_KEY(0xE8), dwFlags: flags, ..Default::default() } },
+    };
+    let inputs = [key(KEYBD_EVENT_FLAGS(0)), key(KEYEVENTF_KEYUP)];
+    unsafe {
+        SendInput(&inputs, std::mem::size_of::<INPUT>() as i32);
     }
 }
 
@@ -632,6 +650,15 @@ static mut TASKBAR_CREATED: u32 = 0;
 unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) -> LRESULT {
     match msg {
         WM_HOTKEY => {
+            // Alt (or Win) is still held. The system never saw the other key
+            // (we took it), so on release the program in front would think
+            // Alt was pressed alone: its menu bar would open, and Alt+Shift
+            // would switch the keyboard layout. A tap of an unused key tells
+            // the system "another key was pressed" (AutoHotkey does the same).
+            let mods = (lp.0 as u32) & 0xFFFF;
+            if mods & (MOD_ALT.0 | MOD_WIN.0) != 0 {
+                mask_key();
+            }
             with_app(|a| {
                 if let Some(&act) = a.actions.get((wp.0 as usize).wrapping_sub(1)) {
                     a.run(act)
@@ -663,6 +690,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         WM_TIMER if wp.0 == TIMER_RESUME => {
             let _ = KillTimer(Some(hwnd), TIMER_RESUME);
             with_app(|a| a.register_hotkeys());
+        }
+        WM_ENDSESSION if wp.0 != 0 => {
+            // Windows is shutting down or logging off: the program is ended
+            // without WM_DESTROY, so give the hidden items back now.
+            let _ = KillTimer(Some(hwnd), TIMER_POLL);
+            with_app(|a| mdcore::icons::apply("show", a.base_icons, &[]));
         }
         WM_DESTROY => {
             // Leave the desktop as the user had it.
