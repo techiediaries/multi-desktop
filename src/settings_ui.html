@@ -53,6 +53,16 @@
     border-radius: 6px; padding: 6px 12px; cursor: pointer; white-space: nowrap;
   }
   button.btn:hover { background: var(--hover); }
+  button.small { padding: 5px 9px; font-size: 13px; }
+  /* help */
+  .help h3 { margin: 0 0 8px; font-size: 15px; }
+  .help p, .help li { line-height: 1.5; }
+  .help ul { margin: 0; padding-inline-start: 20px; }
+  .help .card { padding: 14px 18px; margin-block-end: 14px; }
+  .help table { border-collapse: collapse; width: 100%; }
+  .help td { padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  .help td:first-child { white-space: nowrap; font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; width: 1%; }
+  .help tr:last-child td { border-bottom: none; }
   button.btn:disabled { opacity: .45; cursor: default; }
   button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); }
   button.primary:hover { filter: brightness(1.08); background: var(--accent); }
@@ -67,7 +77,7 @@
   /* shortcuts */
   .row .text { min-width: 170px; }
   .keys { display: flex; gap: 6px; align-items: center; flex-wrap: nowrap; justify-content: flex-end; }
-  .keys input { width: 200px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
+  .keys input { width: 150px; font-family: "Cascadia Mono", Consolas, monospace; font-size: 13px; }
   .keys input.recording { outline: 2px solid var(--warn); }
   .status { font-size: 12.5px; }
   .status.ok { color: var(--ok); } .status.ours { color: var(--muted); } .status.taken, .status.invalid, .status.dup { color: var(--bad); }
@@ -132,7 +142,7 @@ let statuses = {};     // shortcut key -> status from Rust
 let recording = null;  // shortcut key being recorded
 let tidyResult = "";  // HTML of the last preview / run
 
-const SECTIONS = ["general", "tray", "shortcuts", "desktops", "items", "groups", "about"];
+const SECTIONS = ["help", "general", "tray", "shortcuts", "desktops", "items", "groups", "about"];
 const ACTIONS = ["go_to", "move_follow", "move_to", "next", "prev", "move_next", "move_prev", "pin", "new_desktop", "toggle_tray", "groups", "toggle_icons"];
 const PER_DESKTOP = new Set(["go_to", "move_follow", "move_to"]);
 const LANG_NAMES = { en: "English", fr: "Français", ar: "العربية", es: "Español" };
@@ -206,6 +216,20 @@ const sw = (bind, on) => `<label class="switch"><input type="checkbox" data-bind
 const row = (title, hint, control) => `<div class="row"><div class="text"><div>${esc(title)}</div>${hint ? `<div class="hint">${hint}</div>` : ""}</div>${control}</div>`;
 
 const VIEWS = {
+  help() {
+    const k = (name) => esc(pretty(cfg.hotkeys[name]) || t("shortcuts.off"));
+    const keys = [["go_to", "help.key.go_to"], ["move_follow", "help.key.move_follow"], ["next", "help.key.next"], ["prev", "help.key.prev"],
+      ["pin", "help.key.pin"], ["new_desktop", "help.key.new_desktop"], ["groups", "help.key.groups"], ["toggle_icons", "help.key.toggle_icons"], ["toggle_tray", "help.key.toggle_tray"]]
+      .map(([a, label]) => `<tr><td>${k(a)}</td><td>${esc(t(label))}</td></tr>`).join("");
+    const list = (prefix, n) => "<ul>" + Array.from({ length: n }, (_, i) => `<li>${esc(t(prefix + (i + 1)))}</li>`).join("") + "</ul>";
+    return `<div class="help">
+      <div class="card"><h3>${esc(t("help.what_title"))}</h3><p>${esc(t("help.what"))}</p></div>
+      <div class="card"><h3>${esc(t("help.keys_title"))}</h3><table>${keys}</table><p class="note" style="margin:8px 0 0">${esc(t("help.keys_note"))}</p></div>
+      <div class="card"><h3>${esc(t("help.mouse_title"))}</h3>${list("help.mouse", 3)}</div>
+      <div class="card"><h3>${esc(t("help.safe_title"))}</h3>${list("help.safe", 4)}</div>
+      <div class="card"><h3>${esc(t("help.why_title"))}</h3>${list("help.why", 7)}</div>
+    </div>`;
+  },
   general() {
     const auto = t("general.language_auto", { lang: LANG_NAMES[S.systemLang] || S.systemLang });
     const opts = [`<option value="auto">${esc(auto)}</option>`].concat(S.langs.map((l) =>
@@ -237,9 +261,9 @@ const VIEWS = {
       return `<div class="row"><div class="text"><div>${esc(t("action." + k))}</div><div class="status ${st.cls}" data-status="${k}">${esc(st.text)}</div></div>
         <div class="keys">
           <input type="text" data-key="${k}" value="${esc(recording === k ? t("shortcuts.recording") : pretty(cfg.hotkeys[k]))}" placeholder="${esc(t("shortcuts.off"))}" ${recording === k ? 'class="recording" readonly' : ""} spellcheck="false">
-          <button class="btn" data-record="${k}" title="${esc(t("shortcuts.record"))}">${recording === k ? "■" : "⏺"}</button>
-          <button class="btn" data-off="${k}" title="${esc(t("shortcuts.clear"))}" ${cfg.hotkeys[k] ? "" : "disabled"}>✕</button>
-          <button class="btn" data-default="${k}" title="${esc(t("shortcuts.reset"))}" ${cfg.hotkeys[k] === S.defaults.hotkeys[k] ? "disabled" : ""}>↺</button>
+          <button class="btn small" data-record="${k}">${esc(t(recording === k ? "shortcuts.stop" : "shortcuts.change"))}</button>
+          <button class="btn small" data-off="${k}" ${cfg.hotkeys[k] ? "" : "disabled"}>${esc(t("shortcuts.clear"))}</button>
+          <button class="btn small" data-default="${k}" ${cfg.hotkeys[k] === S.defaults.hotkeys[k] ? "disabled" : ""}>${esc(t("shortcuts.reset"))}</button>
         </div></div>`;
     }).join("");
     return `<p class="note">${esc(t("shortcuts.hint"))}</p>
@@ -304,6 +328,18 @@ const VIEWS = {
     </div>`;
   },
 };
+
+/// Opens a page (also called by Rust when the tray asks for one).
+async function goSection(s) {
+  if (!SECTIONS.includes(s)) return;
+  if (recording) await stopRecording();
+  section = s;
+  render();
+  if (section === "shortcuts") scheduleCheck();
+  if (section === "desktops") { S.desktops = await call("desktops"); render(); }
+  if (section === "items") { S.desktops = await call("desktops"); S.items = await call("items"); render(); }
+}
+window.__goto = (s) => goSection(s).catch(fail);
 
 function render() {
   document.documentElement.lang = S.lang;
@@ -397,14 +433,8 @@ document.addEventListener("click", async (e) => {
   if (!el) return;
   const d = el.dataset;
   try {
-    if (d.nav) {
-      if (recording) await stopRecording();
-      section = d.nav;
-      render();
-      if (section === "shortcuts") scheduleCheck();
-      if (section === "desktops") { S.desktops = await call("desktops"); render(); }
-      if (section === "items") { S.desktops = await call("desktops"); S.items = await call("items"); render(); }
-    } else if (d.record) startRecording(d.record);
+    if (d.nav) await goSection(d.nav);
+    else if (d.record) startRecording(d.record);
     else if (d.off) { cfg.hotkeys[d.off] = ""; changed(true); }
     else if (d.default) { cfg.hotkeys[d.default] = S.defaults.hotkeys[d.default]; changed(true); }
     else if (d.remove) {

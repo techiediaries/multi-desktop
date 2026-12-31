@@ -2,7 +2,23 @@
 
 Adds what Windows 10's virtual desktops leave out: shortcuts to go to desktop N, move a window and follow it, the desktop number in the tray, and a short on-screen label on each switch. It drives **Windows' own desktops** (the ones Task View shows), not imitations. The full plan is in [PLAN.md](PLAN.md).
 
-Prototype **0.5.0**: PLAN.md phases P0, P1 and P4 (settings window), the on-screen label, icons per desktop, the shortcut groups menu (G1) and Tidy the desktop (G6a). Windows 10 2004–22H2 (builds 19041–19045).
+Version **0.9.0** (still 0.x: not called stable yet). Windows 10 2004–22H2 (builds 19041–19045).
+
+## Why use it instead of Windows alone
+
+Windows 10 already has virtual desktops (Task View, Win+Tab). Multi-Desktop keeps those same desktops and adds what is missing:
+
+| You want to… | Windows alone | With Multi-Desktop |
+|---|---|---|
+| Go to desktop 5 | Ctrl+Win+→ four times, or Win+Tab and click | **Alt+5** |
+| Take a window to desktop 3 | Win+Tab, right click the window, Move to, pick the desktop | **Alt+Shift+3** (you follow it) |
+| Know which desktop you are on | Nothing on screen | The tray icon shows the number in the desktop color; a label shows the name on each switch |
+| Different icons on each desktop | Impossible: one desktop folder for all | Hide all icons, or only shortcuts, per desktop; or choose the desktops each shortcut appears on |
+| Keep a window on every desktop | Win+Tab, right click, "Show this window on all desktops" | **Win+Alt+P** |
+| A cluttered desktop | Sort by hand | **Tidy** in one click into folders (by letter, month or type), with undo; a menu reaches every shortcut |
+| Loop from the last desktop to the first | No | Yes (setting) |
+
+It is not an imitation: it drives the real Windows desktops, so Task View, Alt+Tab, the taskbar and Windows' own keys keep working, and if you quit it nothing changes. Hidden items always come back (on quit, at shutdown, after a crash).
 
 ## Run
 
@@ -28,7 +44,7 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 | Win+Alt+S | Shortcut groups menu at the mouse |
 | Win+Alt+H | Hide / show the icons on this desktop |
 
-Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 and Win+Shift+1…9 are taken by Windows. Alt+1…9 is easy to remember (Alt + the desktop number; add Shift to take the window along), but while Multi-Desktop runs, programs that use Alt+number themselves (for example the Office Quick Access Toolbar) do not get it: pick another one in Settings › Shortcuts if you need it. `mdesk hotkeys` shows which shortcuts are free on a PC; `mdesk hotkeys alt+1 win+f5` checks the ones you give.
+Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 and Win+Shift+1…9 are taken by Windows. After an Alt or Win shortcut the app taps an unused key (as AutoHotkey does), so releasing Alt does not open the menu bar of the program in front and Alt+Shift does not switch the keyboard layout. Alt+1…9 is easy to remember (Alt + the desktop number; add Shift to take the window along), but while Multi-Desktop runs, programs that use Alt+number themselves (for example the Office Quick Access Toolbar) do not get it: pick another one in Settings › Shortcuts if you need it. `mdesk hotkeys` shows which shortcuts are free on a PC; `mdesk hotkeys alt+1 win+f5` checks the ones you give.
 
 Tray icon: left click = next desktop, right click = menu (shortcut groups, go to, move or pin the last active window, new, remove, hide icon, settings, quit). Each menu item shows its shortcut on the right, as set in Settings.
 
@@ -57,11 +73,13 @@ Each desktop can **show** its icons, **hide all icons**, or **hide shortcuts onl
 
 ## Shortcuts per desktop
 
-**Settings › Shortcuts per desktop** (or the tray menu) lists every file, folder and shortcut of your desktop with one box per desktop: tick where each one should appear. An item with no box ticked shows everywhere. On the other desktops the app gives the item the Hidden attribute, as "Hide shortcuts only" does, and keeps a record so it always comes back (when the app quits, after a crash, or when the desktop it belonged to is removed). Items on the shared Public desktop cannot be hidden.
+**Settings › Shortcuts per desktop** (or the tray menu) lists every file, folder and shortcut of your desktop with one box per desktop: tick where each one should appear. An item with no box ticked shows everywhere. On the other desktops the app gives the item the Hidden attribute, as "Hide shortcuts only" does, and keeps a record so it always comes back (when the app quits, after a crash, or when the desktop it belonged to is removed). Items on the shared Public desktop cannot be hidden. **Tidy** leaves items that are kept for some desktops where they are.
 
 ## Settings
 
-**Settings…** in the tray menu (or `mdesk settings`, or `multi-desktop.exe --settings [--section shortcuts]`) opens the settings window: language, start with Windows, tray icon and colors, the label, every shortcut (click ⏺ and press the keys; it says if a shortcut is free, in use, taken by another program or used twice), desktop names, the groups folder. **Save** applies the changes at once.
+**Settings…** in the tray menu (or `mdesk settings`, or `multi-desktop.exe --settings [--section shortcuts]`) opens the settings window: language, start with Windows, tray icon and colors, the label, every shortcut (**Change**, then press the keys; **Turn off**; **Default**; the line under each one says if it is free, in use, taken by another program or used twice), desktop names, shortcuts per desktop, the groups folder. **Save** applies the changes at once.
+
+The **Help** page (also **Help and tips…** in the tray menu) explains the app inside the app: what it does, your current keys, the mouse, why nothing is lost, and why it beats Windows alone. Every page starts with a short note on how it works.
 
 Everything is kept in `%APPDATA%\multi-desktop\config.json`, which can also be edited by hand (then Save in the window, or restart the app). A missing key takes its default.
 
