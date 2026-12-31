@@ -24,3 +24,10 @@ Done so far (v0.6.1): P0 spike, P1 core + tray, the label, settings window, grou
 ## Owner
 
 - [ ] **O1 — 1.0.0?** Only when the owner says the app is in real use.
+
+## Analysis scan 2026-12-31
+
+From a light scan (files, git, docs), not a code review: check each item before acting.
+
+- [ ] No automated tests: move the settings and shortcut parsing out of `src/main.rs` and unit-test it (*tests only*)
+- [ ] `src/main.rs` is about 800 lines: split tray, hotkeys and settings into modules (*tests only*)
