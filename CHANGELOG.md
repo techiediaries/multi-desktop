@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.9.0] - 2026-12-31
+
+### Added
+- Help page in the settings window (and **Help and tips…** in the tray menu): what the app does, your current keys, the mouse, why nothing is lost, why it beats Windows alone.
+- README: "Why use it instead of Windows alone".
+
+### Changed
+- Simpler buttons: Change / Turn off / Default for shortcuts (were symbols), "See what will move", "Put everything back", "Cancel changes", "Show all"; clearer notes on each page.
+
+### Fixed
+- Alt and Alt+Shift shortcuts: an unused key is tapped after the shortcut, so the program in front does not open its menu bar and the keyboard layout does not switch.
+- Items hidden for other desktops come back when Windows shuts down or logs off (the app was ended without its cleanup).
+- Tidy no longer moves items kept for some desktops (their setting was lost).
+- "Shortcuts per desktop…" and "Help" from the tray open that page even when the settings window is already open.
+
 ## [0.8.0] - 2026-12-30
 
 ### Changed
