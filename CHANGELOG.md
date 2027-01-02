@@ -1,5 +1,17 @@
 # Changelog
 
+## [0.12.0] - 2027-01-02
+
+### Added
+- The search box has three tabs (**Tab** / Shift+Tab or a click to change): Shortcuts, **Run** and **Desktops**.
+- **Run** tab (**Win+Alt+Enter**, tray: *Run a program or script…*): type a program or script and its arguments; suggestions from the commands run before (`run-history.json`), your scripts (`%APPDATA%\multi-desktop\scripts`, plus `run_folders` in the config) and the PATH; unknown text runs as typed. → completes the name, Shift+Enter keeps the console open, Ctrl+Enter runs as administrator, .ps1 runs with PowerShell.
+- **Desktops** tab (**Win+Alt+↓**, tray: *Desktops and windows…*): every desktop with its window count; → or ▸ lists its windows; Enter goes to the desktop, or to the window wherever it is. Typing filters desktops and windows.
+- Ctrl+Enter opens a shortcut as administrator. `--run` and `--desktops` open the box on those tabs.
+- A crash in the tray app is written to `log.txt`.
+
+### Fixed
+- A click on the row already chosen in the search box now opens it.
+
 ## [0.11.0] - 2027-01-02
 
 ### Added
