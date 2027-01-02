@@ -19,6 +19,7 @@ pub enum Action {
     ToggleTray,
     GroupsMenu,
     ToggleIcons,
+    Launcher,
 }
 
 /// (modifiers, virtual key)
@@ -121,6 +122,7 @@ pub fn bindings(h: &Hotkeys) -> Vec<(Action, String)> {
         (Action::ToggleTray, &h.toggle_tray),
         (Action::GroupsMenu, &h.groups),
         (Action::ToggleIcons, &h.toggle_icons),
+        (Action::Launcher, &h.launcher),
     ] {
         if !s.is_empty() {
             out.push((a, s.clone()));

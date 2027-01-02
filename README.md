@@ -2,7 +2,7 @@
 
 Adds what Windows 10's virtual desktops leave out: shortcuts to go to desktop N, move a window and follow it, the desktop number in the tray, and a short on-screen label on each switch. It drives **Windows' own desktops** (the ones Task View shows), not imitations. The full plan is in [PLAN.md](PLAN.md).
 
-Version **0.10.0** (still 0.x: not called stable yet). Windows 10 2004–22H2 (builds 19041–19045).
+Version **0.11.0** (still 0.x: not called stable yet). Windows 10 2004–22H2 (builds 19041–19045).
 
 ## Why use it instead of Windows alone
 
@@ -16,6 +16,7 @@ Windows 10 already has virtual desktops (Task View, Win+Tab). Multi-Desktop keep
 | Different icons on each desktop | Impossible: one desktop folder for all | Hide all icons, or only shortcuts, per desktop; or choose the desktops each shortcut appears on |
 | Keep a window on every desktop | Win+Tab, right click, "Show this window on all desktops" | **Win+Alt+P** |
 | A cluttered desktop | Sort by hand | **Tidy** in one click into folders (by letter, month or type), with undo; a menu reaches every shortcut |
+| Open a shortcut by name | Start menu search (apps only, not your desktop or folders) | **Win+Alt+Space**, type a few letters: desktop, groups and Start menu, with icons |
 | Loop from the last desktop to the first | No | Yes (setting) |
 
 It is not an imitation: it drives the real Windows desktops, so Task View, Alt+Tab, the taskbar and Windows' own keys keep working, and if you quit it nothing changes. Hidden items always come back (on quit, at shutdown, after a crash).
@@ -43,6 +44,7 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 | Win+Alt+I | Hide / show the tray icon |
 | Win+Alt+S | Shortcut groups menu at the mouse |
 | Win+Alt+H | Hide / show the icons on this desktop |
+| Win+Alt+Space | Search box for shortcuts |
 
 Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 and Win+Shift+1…9 are taken by Windows. After an Alt or Win shortcut the app taps an unused key (as AutoHotkey does), so releasing Alt does not open the menu bar of the program in front and Alt+Shift does not switch the keyboard layout. Alt+1…9 is easy to remember (Alt + the desktop number; add Shift to take the window along), but while Multi-Desktop runs, programs that use Alt+number themselves (for example the Office Quick Access Toolbar) do not get it: pick another one in Settings › Shortcuts if you need it. `mdesk hotkeys` shows which shortcuts are free on a PC; `mdesk hotkeys alt+1 win+f5` checks the ones you give.
 
@@ -51,6 +53,17 @@ Tray icon: left click = next desktop, right click = menu (shortcut groups, go to
 - **Recent shortcuts**: the 8 newest shortcuts on the desktop and in the groups folder (*Recently added*, by the date the file was created), and the 8 last opened from Multi-Desktop's menus (*Recently opened*, kept in `recent-opened.json`). Click one to open it. `mdesk recent` prints both lists.
 - **Keyboard shortcuts**: every shortcut that is on, with its keys, and *Open the full guide…* (the Help page).
 - **↻ Refresh**: reads the settings again, applies this desktop's icons, redraws the desktop, and opens the menu again with fresh lists.
+
+## Search box for shortcuts
+
+**Win+Alt+Space** (or **Search shortcuts…** in the tray menu) opens a small panel at the top middle of the screen. Type a few letters: the matching shortcuts show as you type, with their icons and where they are. **↑ ↓** choose, **Enter** or a click opens, **Esc** or a click elsewhere closes; the same keys again also close it.
+
+- It searches the desktop, the shared Public desktop, your groups folder (with subfolders) and the Start menu (yours and everyone's). The first one found with a name wins.
+- Matching ignores case and accents. Best first: the name starts with what you typed, then a word starts with it, then it contains it, then its letters in order ("vsc" finds "Visual Studio Code"). Shortcuts you open often move up.
+- Empty box: your recently opened shortcuts, then the recently added ones.
+- `multi-desktop.exe --search` opens only the search box (to start it from another program or a shortcut).
+
+Ctrl+Alt alone cannot be a shortcut (Windows needs a key with it), and on AZERTY it is AltGr, so the default is Win+Alt+Space; change it in Settings › Shortcuts.
 
 ## Shortcut groups
 

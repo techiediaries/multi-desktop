@@ -4,6 +4,7 @@
 
 mod groups_menu;
 mod icon;
+mod launcher;
 mod osd;
 mod settings;
 
@@ -29,6 +30,8 @@ use windows::Win32::UI::WindowsAndMessaging::*;
 const WM_TRAY: u32 = WM_APP + 1;
 /// Posted by the groups shortcut, so the menu opens outside the hotkey handler.
 const WM_SHOW_GROUPS: u32 = WM_APP + 2;
+/// Posted by the search shortcut: the panel opens outside the hotkey handler.
+const WM_SHOW_LAUNCHER: u32 = WM_APP + 6;
 const TIMER_POLL: usize = 1;
 /// Safety net: shortcuts paused by the settings window come back after 60 s.
 const TIMER_RESUME: usize = 2;
@@ -46,6 +49,7 @@ const ID_TIDY_UNDO: usize = 20;
 const ID_ITEMS: usize = 21;
 const ID_HELP: usize = 22;
 const ID_REFRESH: usize = 23;
+const ID_SEARCH: usize = 24;
 /// How many items each recent list shows.
 const RECENT: usize = 8;
 /// + index in mdcore::icons::MODES
@@ -427,6 +431,9 @@ impl App {
                 let next = if self.icons_mode() == "show" { "hide_all" } else { "show" };
                 self.set_icons_mode(next)
             }
+            Action::Launcher => unsafe {
+                let _ = PostMessageW(Some(self.hwnd), WM_SHOW_LAUNCHER, WPARAM(0), LPARAM(0));
+            },
             Action::GroupsMenu => unsafe {
                 let _ = PostMessageW(Some(self.hwnd), WM_SHOW_GROUPS, WPARAM(0), LPARAM(0));
             },
@@ -442,6 +449,22 @@ impl App {
             SHChangeNotify(SHCNE_ASSOCCHANGED, SHCNF_IDLIST, None, None);
             let _ = PostMessageW(Some(self.hwnd), WM_TRAY, WPARAM(0), LPARAM(WM_RBUTTONUP as isize));
         }
+    }
+
+    /// The search box for shortcuts, in this desktop's color.
+    fn show_launcher(&mut self) {
+        let items = mdcore::search::collect(&winutil::search_roots(&self.cfg.groups_folder));
+        let recent = recent_for_search(&self.cfg.groups_folder);
+        let accent = self.cfg.color(self.shown.as_ref().map(|s| s.0).unwrap_or(0));
+        let texts = launcher::Texts {
+            placeholder: self.tr.t("launcher.placeholder", &[]),
+            hint: self.tr.t("launcher.hint", &[("n", &items.len().to_string())]),
+            none: self.tr.t("launcher.none", &[]),
+        };
+        launcher::show(items, recent, accent, texts, |p| {
+            open_path(p);
+            mdcore::recent::record(&winutil::data_dir(), p);
+        });
     }
 
     // ---- menu ----
@@ -507,7 +530,7 @@ impl App {
             let all = [
                 ("go_to", &hk.go_to), ("move_follow", &hk.move_follow), ("move_to", &hk.move_to), ("next", &hk.next),
                 ("prev", &hk.prev), ("move_next", &hk.move_next), ("move_prev", &hk.move_prev), ("pin", &hk.pin),
-                ("new_desktop", &hk.new_desktop), ("groups", &hk.groups), ("toggle_icons", &hk.toggle_icons), ("toggle_tray", &hk.toggle_tray),
+                ("new_desktop", &hk.new_desktop), ("groups", &hk.groups), ("toggle_icons", &hk.toggle_icons), ("launcher", &hk.launcher), ("toggle_tray", &hk.toggle_tray),
             ];
             for (name, sc) in all {
                 if !sc.is_empty() {
@@ -517,6 +540,7 @@ impl App {
             add(keys, MF_SEPARATOR, 0, "");
             add(keys, MF_STRING, ID_HELP, &self.tr.t("menu.keys_guide", &[]));
             add(m, MF_POPUP, keys.0 as usize, &self.tr.t("menu.keys", &[]));
+            add(m, MF_STRING, ID_SEARCH, &(self.tr.t("menu.search", &[]) + &self.key(&hk.launcher, None)));
             add(m, MF_STRING, ID_REFRESH, &self.tr.t("menu.refresh", &[]));
             let mode = self.tr.t(&format!("tidy.mode.{}", self.cfg.tidy.mode), &[]);
             add(m, MF_STRING, ID_TIDY, &self.tr.t("menu.tidy", &[("mode", &mode)]));
@@ -630,6 +654,7 @@ impl App {
             ID_ITEMS => open_settings(Some("items")),
             ID_HELP => open_settings(Some("help")),
             ID_REFRESH => self.refresh(),
+            ID_SEARCH => self.show_launcher(),
             ID_QUIT => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },
@@ -732,6 +757,9 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
             _ => {}
         },
         WM_SHOW_GROUPS => show_menu(hwnd, true),
+        WM_SHOW_LAUNCHER => {
+            with_app(|a| a.show_launcher());
+        }
         winutil::WM_MD_RELOAD => {
             with_app(|a| a.load_settings());
         }
@@ -774,11 +802,55 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
     LRESULT(0)
 }
 
+/// What the search box shows before anything is typed: opened lately,
+/// then added lately.
+fn recent_for_search(groups_folder: &str) -> Vec<std::path::PathBuf> {
+    let mut v = mdcore::recent::opened(&winutil::data_dir(), 30);
+    for p in mdcore::recent::added(&winutil::desktop_dir(), &winutil::groups_root(groups_folder), 10) {
+        if !v.contains(&p) {
+            v.push(p);
+        }
+    }
+    v
+}
+
+/// `multi-desktop.exe --search`: only the search box, in its own process
+/// (to start it from elsewhere), then exit when it closes.
+fn search_alone() {
+    unsafe {
+        let _ = SetProcessDPIAware();
+    }
+    let _ = mdcore::init_com();
+    let (cfg, _) = Config::load();
+    let tr = I18n::new(&cfg.language);
+    let items = mdcore::search::collect(&winutil::search_roots(&cfg.groups_folder));
+    let texts = launcher::Texts {
+        placeholder: tr.t("launcher.placeholder", &[]),
+        hint: tr.t("launcher.hint", &[("n", &items.len().to_string())]),
+        none: tr.t("launcher.none", &[]),
+    };
+    let recent = recent_for_search(&cfg.groups_folder);
+    launcher::show(items, recent, cfg.color(0), texts, |p| {
+        open_path(p);
+        mdcore::recent::record(&winutil::data_dir(), p);
+    });
+    unsafe {
+        let mut msg = MSG::default();
+        while launcher::is_open() && GetMessageW(&mut msg, None, 0, 0).as_bool() {
+            let _ = TranslateMessage(&msg);
+            DispatchMessageW(&msg);
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--settings") {
         let section = args.iter().position(|a| a == "--section").and_then(|i| args.get(i + 1)).cloned();
         return settings::run(section);
+    }
+    if args.iter().any(|a| a == "--search") {
+        return search_alone();
     }
     unsafe {
         // One copy at a time.

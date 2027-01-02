@@ -51,6 +51,8 @@ pub struct Hotkeys {
     pub groups: String,
     /// Hide / show the icons on this desktop.
     pub toggle_icons: String,
+    /// Search box for shortcuts.
+    pub launcher: String,
 }
 
 impl Default for Config {
@@ -92,6 +94,7 @@ impl Default for Hotkeys {
             toggle_tray: "win+alt+i".into(),
             groups: "win+alt+s".into(),
             toggle_icons: "win+alt+h".into(),
+            launcher: "win+alt+space".into(),
         }
     }
 }

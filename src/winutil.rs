@@ -208,6 +208,19 @@ pub fn write_shortcut(link: &std::path::Path, exe: &std::path::Path) -> anyhow::
 }
 
 /// Root of the shortcut groups: the setting, or `Desktop\Groups`.
+/// Where the search box looks, in order (the first name found wins):
+/// (folder, how deep). The desktop, the shared Public desktop, the groups,
+/// then the Start menu (yours, then everyone's).
+pub fn search_roots(groups_setting: &str) -> Vec<(PathBuf, usize)> {
+    use windows::Win32::UI::Shell::{FOLDERID_CommonPrograms, FOLDERID_Programs, FOLDERID_PublicDesktop};
+    let mut v = vec![(desktop_dir(), 0)];
+    v.extend(known_folder(&FOLDERID_PublicDesktop).map(|p| (p, 0)));
+    v.push((groups_root(groups_setting), 8));
+    v.extend(known_folder(&FOLDERID_Programs).map(|p| (p, 8)));
+    v.extend(known_folder(&FOLDERID_CommonPrograms).map(|p| (p, 8)));
+    v
+}
+
 pub fn groups_root(setting: &str) -> PathBuf {
     if setting.trim().is_empty() {
         desktop_dir().join("Groups")

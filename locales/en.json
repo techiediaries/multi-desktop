@@ -171,5 +171,12 @@
   "menu.recent_none": "    (none yet)",
   "menu.keys": "Keyboard shortcuts",
   "menu.keys_guide": "Open the full guide…",
-  "menu.refresh": "↻ Refresh"
+  "menu.refresh": "↻ Refresh",
+  "action.launcher": "Search box for shortcuts",
+  "help.key.launcher": "Search your shortcuts: type a few letters, Enter opens",
+  "menu.search": "Search shortcuts…",
+  "launcher.placeholder": "Type a shortcut name…",
+  "launcher.hint": "↑ ↓ choose   ·   Enter or click: open   ·   Esc: close   ·   {n} shortcuts",
+  "launcher.none": "No shortcut matches. Esc closes.",
+  "help.why8": "Open any shortcut by typing a few letters of its name (Win+Alt+Space), from the desktop, your groups or the Start menu."
 }

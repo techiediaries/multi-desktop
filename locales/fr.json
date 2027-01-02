@@ -171,5 +171,12 @@
   "menu.recent_none": "    (aucun pour l’instant)",
   "menu.keys": "Raccourcis clavier",
   "menu.keys_guide": "Ouvrir le guide complet…",
-  "menu.refresh": "↻ Actualiser"
+  "menu.refresh": "↻ Actualiser",
+  "action.launcher": "Recherche de raccourcis",
+  "help.key.launcher": "Chercher vos raccourcis : tapez quelques lettres, Entrée ouvre",
+  "menu.search": "Chercher un raccourci…",
+  "launcher.placeholder": "Tapez le nom d’un raccourci…",
+  "launcher.hint": "↑ ↓ choisir   ·   Entrée ou clic : ouvrir   ·   Échap : fermer   ·   {n} raccourcis",
+  "launcher.none": "Aucun raccourci ne correspond. Échap ferme.",
+  "help.why8": "Ouvrir n’importe quel raccourci en tapant quelques lettres de son nom (Win+Alt+Espace), depuis le bureau, vos groupes ou le menu Démarrer."
 }
