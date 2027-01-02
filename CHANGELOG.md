@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.11.0] - 2027-01-02
+
+### Added
+- Search box for shortcuts (**Win+Alt+Space**, or *Search shortcuts…* in the tray menu): a panel at the top middle of the screen lists matching shortcuts as you type, with icons, from the desktop, the groups and the Start menu. ↑ ↓, Enter or click opens, Esc closes. Accent-insensitive; often-opened ones first; empty box shows recent ones.
+- `multi-desktop.exe --search` opens only the search box.
+
 ## [0.10.0] - 2027-01-01
 
 ### Added
