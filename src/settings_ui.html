@@ -143,7 +143,7 @@ let recording = null;  // shortcut key being recorded
 let tidyResult = "";  // HTML of the last preview / run
 
 const SECTIONS = ["help", "general", "tray", "shortcuts", "desktops", "items", "groups", "about"];
-const ACTIONS = ["go_to", "move_follow", "move_to", "next", "prev", "move_next", "move_prev", "pin", "new_desktop", "toggle_tray", "groups", "toggle_icons", "launcher"];
+const ACTIONS = ["go_to", "move_follow", "move_to", "next", "prev", "move_next", "move_prev", "pin", "new_desktop", "toggle_tray", "groups", "toggle_icons", "launcher", "run", "desktops"];
 const PER_DESKTOP = new Set(["go_to", "move_follow", "move_to"]);
 const LANG_NAMES = { en: "English", fr: "Français", ar: "العربية", es: "Español" };
 const RTL = new Set(["ar"]);
@@ -219,7 +219,7 @@ const VIEWS = {
   help() {
     const k = (name) => esc(pretty(cfg.hotkeys[name]) || t("shortcuts.off"));
     const keys = [["go_to", "help.key.go_to"], ["move_follow", "help.key.move_follow"], ["next", "help.key.next"], ["prev", "help.key.prev"],
-      ["pin", "help.key.pin"], ["new_desktop", "help.key.new_desktop"], ["groups", "help.key.groups"], ["toggle_icons", "help.key.toggle_icons"], ["launcher", "help.key.launcher"], ["toggle_tray", "help.key.toggle_tray"]]
+      ["pin", "help.key.pin"], ["new_desktop", "help.key.new_desktop"], ["groups", "help.key.groups"], ["toggle_icons", "help.key.toggle_icons"], ["launcher", "help.key.launcher"], ["run", "help.key.run"], ["desktops", "help.key.desktops"], ["toggle_tray", "help.key.toggle_tray"]]
       .map(([a, label]) => `<tr><td>${k(a)}</td><td>${esc(t(label))}</td></tr>`).join("");
     const list = (prefix, n) => "<ul>" + Array.from({ length: n }, (_, i) => `<li>${esc(t(prefix + (i + 1)))}</li>`).join("") + "</ul>";
     return `<div class="help">
@@ -227,7 +227,7 @@ const VIEWS = {
       <div class="card"><h3>${esc(t("help.keys_title"))}</h3><table>${keys}</table><p class="note" style="margin:8px 0 0">${esc(t("help.keys_note"))}</p></div>
       <div class="card"><h3>${esc(t("help.mouse_title"))}</h3>${list("help.mouse", 3)}</div>
       <div class="card"><h3>${esc(t("help.safe_title"))}</h3>${list("help.safe", 4)}</div>
-      <div class="card"><h3>${esc(t("help.why_title"))}</h3>${list("help.why", 8)}</div>
+      <div class="card"><h3>${esc(t("help.why_title"))}</h3>${list("help.why", 10)}</div>
     </div>`;
   },
   general() {

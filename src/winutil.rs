@@ -100,6 +100,51 @@ pub fn app_windows() -> Vec<HWND> {
     out
 }
 
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmGetWindowAttribute(hwnd: HWND, attr: u32, value: *mut c_void, size: u32) -> i32;
+}
+
+/// Hidden by its app or inherited (a suspended Store app's frame):
+/// not a window a person sees. Windows on other desktops are hidden by
+/// the shell instead, and count as real.
+pub fn is_ghost(hwnd: HWND) -> bool {
+    const DWMWA_CLOAKED: u32 = 14;
+    const APP: u32 = 1;
+    const INHERITED: u32 = 4;
+    let mut v: u32 = 0;
+    let hr = unsafe { DwmGetWindowAttribute(hwnd, DWMWA_CLOAKED, &mut v as *mut u32 as *mut c_void, 4) };
+    hr >= 0 && v & (APP | INHERITED) != 0
+}
+
+/// The program file of a window's process (empty if Windows refuses).
+pub fn window_exe(hwnd: HWND) -> PathBuf {
+    use windows::Win32::Foundation::CloseHandle;
+    use windows::Win32::System::Threading::{OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION};
+    use windows::Win32::UI::WindowsAndMessaging::GetWindowThreadProcessId;
+    let mut pid = 0u32;
+    unsafe { GetWindowThreadProcessId(hwnd, Some(&mut pid)) };
+    let Ok(h) = (unsafe { OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, pid) }) else { return PathBuf::new() };
+    let mut buf = [0u16; 1024];
+    let mut len = buf.len() as u32;
+    let ok = unsafe { QueryFullProcessImageNameW(h, PROCESS_NAME_WIN32, windows::core::PWSTR(buf.as_mut_ptr()), &mut len) }.is_ok();
+    unsafe {
+        let _ = CloseHandle(h);
+    }
+    if ok { PathBuf::from(String::from_utf16_lossy(&buf[..len as usize])) } else { PathBuf::new() }
+}
+
+/// Brings a window up: restored if minimized, then in front.
+pub fn activate(hwnd: HWND) {
+    use windows::Win32::UI::WindowsAndMessaging::{ShowWindow, SW_RESTORE};
+    unsafe {
+        if IsIconic(hwnd).as_bool() {
+            let _ = ShowWindow(hwnd, SW_RESTORE);
+        }
+        let _ = SetForegroundWindow(hwnd);
+    }
+}
+
 pub fn foreground() -> HWND {
     unsafe { GetForegroundWindow() }
 }
@@ -128,6 +173,21 @@ pub fn focus_top_window(api: &dyn DesktopApi) {
 }
 
 /// `%APPDATA%\multi-desktop`, created on first use.
+/// The Run tab's own scripts folder, `%APPDATA%\multi-desktop\scripts`,
+/// made (with a short read-me) the first time.
+pub fn scripts_dir() -> PathBuf {
+    let dir = data_dir().join("scripts");
+    if !dir.exists() && std::fs::create_dir_all(&dir).is_ok() {
+        let _ = std::fs::write(
+            dir.join("READ ME.txt"),
+            "Put your scripts here (.bat .cmd .ps1 .py .vbs .js .exe, or shortcuts .lnk).\r\n\
+             They show in the Run tab of the search box (Win+Alt+Enter): type a few letters of the name,\r\n\
+             add arguments after a space, Enter runs. Shift+Enter keeps the window open, Ctrl+Enter runs as administrator.\r\n",
+        );
+    }
+    dir
+}
+
 pub fn data_dir() -> PathBuf {
     let base = std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(|| PathBuf::from("."));
     let dir = base.join("multi-desktop");

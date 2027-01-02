@@ -50,6 +50,8 @@ const ID_ITEMS: usize = 21;
 const ID_HELP: usize = 22;
 const ID_REFRESH: usize = 23;
 const ID_SEARCH: usize = 24;
+const ID_RUN: usize = 25;
+const ID_DESKS: usize = 26;
 /// How many items each recent list shows.
 const RECENT: usize = 8;
 /// + index in mdcore::icons::MODES
@@ -434,6 +436,12 @@ impl App {
             Action::Launcher => unsafe {
                 let _ = PostMessageW(Some(self.hwnd), WM_SHOW_LAUNCHER, WPARAM(0), LPARAM(0));
             },
+            Action::Run => unsafe {
+                let _ = PostMessageW(Some(self.hwnd), WM_SHOW_LAUNCHER, WPARAM(1), LPARAM(0));
+            },
+            Action::Desktops => unsafe {
+                let _ = PostMessageW(Some(self.hwnd), WM_SHOW_LAUNCHER, WPARAM(2), LPARAM(0));
+            },
             Action::GroupsMenu => unsafe {
                 let _ = PostMessageW(Some(self.hwnd), WM_SHOW_GROUPS, WPARAM(0), LPARAM(0));
             },
@@ -451,20 +459,10 @@ impl App {
         }
     }
 
-    /// The search box for shortcuts, in this desktop's color.
-    fn show_launcher(&mut self) {
-        let items = mdcore::search::collect(&winutil::search_roots(&self.cfg.groups_folder));
-        let recent = recent_for_search(&self.cfg.groups_folder);
+    /// The search box on `tab`, in this desktop's color.
+    fn show_launcher(&mut self, tab: launcher::Tab) {
         let accent = self.cfg.color(self.shown.as_ref().map(|s| s.0).unwrap_or(0));
-        let texts = launcher::Texts {
-            placeholder: self.tr.t("launcher.placeholder", &[]),
-            hint: self.tr.t("launcher.hint", &[("n", &items.len().to_string())]),
-            none: self.tr.t("launcher.none", &[]),
-        };
-        launcher::show(items, recent, accent, texts, |p| {
-            open_path(p);
-            mdcore::recent::record(&winutil::data_dir(), p);
-        });
+        open_search(tab, &self.cfg, &self.tr, accent);
     }
 
     // ---- menu ----
@@ -530,7 +528,8 @@ impl App {
             let all = [
                 ("go_to", &hk.go_to), ("move_follow", &hk.move_follow), ("move_to", &hk.move_to), ("next", &hk.next),
                 ("prev", &hk.prev), ("move_next", &hk.move_next), ("move_prev", &hk.move_prev), ("pin", &hk.pin),
-                ("new_desktop", &hk.new_desktop), ("groups", &hk.groups), ("toggle_icons", &hk.toggle_icons), ("launcher", &hk.launcher), ("toggle_tray", &hk.toggle_tray),
+                ("new_desktop", &hk.new_desktop), ("groups", &hk.groups), ("toggle_icons", &hk.toggle_icons), ("launcher", &hk.launcher), ("run", &hk.run), ("desktops", &hk.desktops),
+                ("toggle_tray", &hk.toggle_tray),
             ];
             for (name, sc) in all {
                 if !sc.is_empty() {
@@ -541,6 +540,8 @@ impl App {
             add(keys, MF_STRING, ID_HELP, &self.tr.t("menu.keys_guide", &[]));
             add(m, MF_POPUP, keys.0 as usize, &self.tr.t("menu.keys", &[]));
             add(m, MF_STRING, ID_SEARCH, &(self.tr.t("menu.search", &[]) + &self.key(&hk.launcher, None)));
+            add(m, MF_STRING, ID_RUN, &(self.tr.t("menu.run", &[]) + &self.key(&hk.run, None)));
+            add(m, MF_STRING, ID_DESKS, &(self.tr.t("menu.desks", &[]) + &self.key(&hk.desktops, None)));
             add(m, MF_STRING, ID_REFRESH, &self.tr.t("menu.refresh", &[]));
             let mode = self.tr.t(&format!("tidy.mode.{}", self.cfg.tidy.mode), &[]);
             add(m, MF_STRING, ID_TIDY, &self.tr.t("menu.tidy", &[("mode", &mode)]));
@@ -654,7 +655,9 @@ impl App {
             ID_ITEMS => open_settings(Some("items")),
             ID_HELP => open_settings(Some("help")),
             ID_REFRESH => self.refresh(),
-            ID_SEARCH => self.show_launcher(),
+            ID_SEARCH => self.show_launcher(launcher::Tab::Shortcuts),
+            ID_RUN => self.show_launcher(launcher::Tab::Run),
+            ID_DESKS => self.show_launcher(launcher::Tab::Desktops),
             ID_QUIT => unsafe {
                 let _ = DestroyWindow(self.hwnd);
             },
@@ -758,7 +761,12 @@ unsafe extern "system" fn wndproc(hwnd: HWND, msg: u32, wp: WPARAM, lp: LPARAM) 
         },
         WM_SHOW_GROUPS => show_menu(hwnd, true),
         WM_SHOW_LAUNCHER => {
-            with_app(|a| a.show_launcher());
+            let tab = match wp.0 {
+                1 => launcher::Tab::Run,
+                2 => launcher::Tab::Desktops,
+                _ => launcher::Tab::Shortcuts,
+            };
+            with_app(|a| a.show_launcher(tab));
         }
         winutil::WM_MD_RELOAD => {
             with_app(|a| a.load_settings());
@@ -814,26 +822,118 @@ fn recent_for_search(groups_folder: &str) -> Vec<std::path::PathBuf> {
     v
 }
 
-/// `multi-desktop.exe --search`: only the search box, in its own process
-/// (to start it from elsewhere), then exit when it closes.
-fn search_alone() {
+/// Opens the search box (both tabs, starting on `tab`).
+fn open_search(tab: launcher::Tab, cfg: &Config, tr: &I18n, accent: u32) {
+    let items = mdcore::search::collect(&winutil::search_roots(&cfg.groups_folder));
+    let recent = recent_for_search(&cfg.groups_folder);
+    let t = |k: &str| tr.t(k, &[]);
+    let texts = launcher::Texts {
+        tabs: [t("launcher.tab"), t("run.tab"), t("desks.tab")],
+        placeholder: [t("launcher.placeholder"), t("run.placeholder"), t("desks.placeholder")],
+        hint: [t("launcher.hint"), t("run.hint"), t("desks.hint")],
+        none: [t("launcher.none"), t("run.none"), t("desks.none")],
+        history: t("run.history"),
+        script: t("run.script"),
+        typed: t("run.typed"),
+        window: t("desks.window"),
+        windows: t("desks.windows"),
+        current: t("desks.current"),
+        everywhere: t("desks.everywhere"),
+    };
+    let actions = launcher::Actions { open: open_shortcut, run: run_hit, load_run, go: go_desk, load_desks };
+    launcher::show(tab, items, recent, accent, texts, actions);
+}
+
+/// ShellExecute with "open", or "runas" (as administrator). True if it started.
+fn shell(admin: bool, file: &str, params: &str, dir: &str) -> bool {
+    let (f, p, d) = (wide(file), wide(params), wide(dir));
+    let verb = if admin { w!("runas") } else { w!("open") };
+    let r = unsafe { ShellExecuteW(None, verb, PCWSTR(f.as_ptr()), PCWSTR(p.as_ptr()), PCWSTR(d.as_ptr()), SW_SHOWNORMAL) };
+    r.0 as isize > 32
+}
+
+/// Search box, Shortcuts tab: open it and remember it.
+fn open_shortcut(p: &std::path::Path, admin: bool) {
+    let dir = p.parent().map(|d| d.to_string_lossy().into_owned()).unwrap_or_default();
+    if shell(admin, &p.to_string_lossy(), "", &dir) {
+        mdcore::recent::record(&winutil::data_dir(), p);
+    }
+}
+
+/// Search box, Run tab: run it and put it in the history.
+fn run_hit(h: &mdcore::run::Hit, keep_open: bool, admin: bool) {
+    let (file, params, dir) = mdcore::run::plan(h, keep_open);
+    if shell(admin, &file, &params, &dir) {
+        mdcore::run::record(&winutil::data_dir(), h);
+    }
+}
+
+/// What the Run tab suggests: scripts (own folder, then `run_folders`),
+/// programs on the PATH, and the history.
+fn load_run() -> (Vec<mdcore::run::Entry>, Vec<mdcore::run::Past>) {
+    let (cfg, _) = Config::load();
+    let tr = I18n::new(&cfg.language);
+    let mut dirs = vec![winutil::scripts_dir()];
+    dirs.extend(cfg.run_folders.iter().filter(|s| !s.trim().is_empty()).map(std::path::PathBuf::from));
+    let path = std::env::var("PATH").unwrap_or_default();
+    let ext = std::env::var("PATHEXT").unwrap_or_else(|_| ".COM;.EXE;.BAT;.CMD".into());
+    let entries = mdcore::run::collect(&dirs, &tr.t("run.folder", &[]), &path, &ext);
+    (entries, mdcore::run::history(&winutil::data_dir()))
+}
+
+/// Desktops tab: the desktops (named as in the tray menu) and every app
+/// window with its desktop (`None` when pinned to all). Its own connection
+/// to the desktops, so it works in the tray app and alone.
+fn load_desks() -> (Vec<mdcore::desks::Desk>, Vec<mdcore::desks::Win>) {
+    let Ok(api) = desktop::open() else { return Default::default() };
+    let (cfg, _) = Config::load();
+    let tr = I18n::new(&cfg.language);
+    let list = api.list().unwrap_or_default();
+    let cur = api.current_index().unwrap_or(0);
+    let desks = list
+        .iter()
+        .map(|d| mdcore::desks::Desk {
+            name: d.name.clone().unwrap_or_else(|| tr.t("desktop.default", &[("n", &(d.index + 1).to_string())])),
+            current: d.index == cur,
+        })
+        .collect();
+    let wins = winutil::app_windows()
+        .into_iter()
+        .filter(|&h| !winutil::is_ghost(h))
+        .filter_map(|h| {
+            let desktop = if api.is_window_pinned(h).unwrap_or(false) { None } else { Some(api.window_desktop(h).ok()??) };
+            Some(mdcore::desks::Win { hwnd: h.0 as isize, title: winutil::window_title(h), exe: winutil::window_exe(h), desktop })
+        })
+        .collect();
+    (desks, wins)
+}
+
+/// Desktops tab: go to desktop `desk` (if another), then bring `win` up
+/// (or, with no window, the top window there, like Win+Ctrl+arrow).
+fn go_desk(desk: Option<usize>, win: Option<isize>) {
+    let Ok(api) = desktop::open() else { return };
+    if let Some(d) = desk {
+        if api.current_index().ok() != Some(d) {
+            winutil::focus_taskbar();
+            let _ = api.switch_to(d);
+        }
+    }
+    match win {
+        Some(h) => winutil::activate(HWND(h as *mut _)),
+        None => winutil::focus_top_window(&*api),
+    }
+}
+
+/// `multi-desktop.exe --search` (or `--run`, `--desktops`): only the search box, in its
+/// own process (to start it from elsewhere), then exit when it closes.
+fn search_alone(tab: launcher::Tab) {
     unsafe {
         let _ = SetProcessDPIAware();
     }
     let _ = mdcore::init_com();
     let (cfg, _) = Config::load();
     let tr = I18n::new(&cfg.language);
-    let items = mdcore::search::collect(&winutil::search_roots(&cfg.groups_folder));
-    let texts = launcher::Texts {
-        placeholder: tr.t("launcher.placeholder", &[]),
-        hint: tr.t("launcher.hint", &[("n", &items.len().to_string())]),
-        none: tr.t("launcher.none", &[]),
-    };
-    let recent = recent_for_search(&cfg.groups_folder);
-    launcher::show(items, recent, cfg.color(0), texts, |p| {
-        open_path(p);
-        mdcore::recent::record(&winutil::data_dir(), p);
-    });
+    open_search(tab, &cfg, &tr, cfg.color(0));
     unsafe {
         let mut msg = MSG::default();
         while launcher::is_open() && GetMessageW(&mut msg, None, 0, 0).as_bool() {
@@ -844,13 +944,21 @@ fn search_alone() {
 }
 
 fn main() {
+    // No console to print to: a crash goes to log.txt in the data folder.
+    std::panic::set_hook(Box::new(|info| winutil::log(&format!("crash: {info}"))));
     let args: Vec<String> = std::env::args().collect();
     if args.iter().any(|a| a == "--settings") {
         let section = args.iter().position(|a| a == "--section").and_then(|i| args.get(i + 1)).cloned();
         return settings::run(section);
     }
     if args.iter().any(|a| a == "--search") {
-        return search_alone();
+        return search_alone(launcher::Tab::Shortcuts);
+    }
+    if args.iter().any(|a| a == "--run") {
+        return search_alone(launcher::Tab::Run);
+    }
+    if args.iter().any(|a| a == "--desktops") {
+        return search_alone(launcher::Tab::Desktops);
     }
     unsafe {
         // One copy at a time.

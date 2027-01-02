@@ -2,7 +2,7 @@
 
 Adds what Windows 10's virtual desktops leave out: shortcuts to go to desktop N, move a window and follow it, the desktop number in the tray, and a short on-screen label on each switch. It drives **Windows' own desktops** (the ones Task View shows), not imitations. The full plan is in [PLAN.md](PLAN.md).
 
-Version **0.11.0** (still 0.x: not called stable yet). Windows 10 2004–22H2 (builds 19041–19045).
+Version **0.12.0** (still 0.x: not called stable yet). Windows 10 2004–22H2 (builds 19041–19045).
 
 ## Why use it instead of Windows alone
 
@@ -17,6 +17,8 @@ Windows 10 already has virtual desktops (Task View, Win+Tab). Multi-Desktop keep
 | Keep a window on every desktop | Win+Tab, right click, "Show this window on all desktops" | **Win+Alt+P** |
 | A cluttered desktop | Sort by hand | **Tidy** in one click into folders (by letter, month or type), with undo; a menu reaches every shortcut |
 | Open a shortcut by name | Start menu search (apps only, not your desktop or folders) | **Win+Alt+Space**, type a few letters: desktop, groups and Start menu, with icons |
+| Run a program or your own script with arguments | Win+R: no suggestions, no list of your scripts | **Win+Alt+Enter**: suggestions from the PATH, your scripts folder and what you ran before; keep the window open or run as admin |
+| Find a window on another desktop | Win+Tab, look at each desktop in turn | **Win+Alt+↓**: every desktop with its number of windows; open one and pick a window, it takes you there |
 | Loop from the last desktop to the first | No | Yes (setting) |
 
 It is not an imitation: it drives the real Windows desktops, so Task View, Alt+Tab, the taskbar and Windows' own keys keep working, and if you quit it nothing changes. Hidden items always come back (on quit, at shutdown, after a crash).
@@ -45,6 +47,8 @@ To start it with Windows: put a shortcut to `multi-desktop.exe` in `shell:startu
 | Win+Alt+S | Shortcut groups menu at the mouse |
 | Win+Alt+H | Hide / show the icons on this desktop |
 | Win+Alt+Space | Search box for shortcuts |
+| Win+Alt+Enter | Search box, Run tab: programs and scripts |
+| Win+Alt+↓ | Search box, Desktops tab: desktops and their windows |
 
 Ctrl+Alt is not used because on AZERTY (and many other layouts) it is AltGr: Ctrl+Alt+3 types `#`. Win+Alt+1…9 and Win+Shift+1…9 are taken by Windows. After an Alt or Win shortcut the app taps an unused key (as AutoHotkey does), so releasing Alt does not open the menu bar of the program in front and Alt+Shift does not switch the keyboard layout. Alt+1…9 is easy to remember (Alt + the desktop number; add Shift to take the window along), but while Multi-Desktop runs, programs that use Alt+number themselves (for example the Office Quick Access Toolbar) do not get it: pick another one in Settings › Shortcuts if you need it. `mdesk hotkeys` shows which shortcuts are free on a PC; `mdesk hotkeys alt+1 win+f5` checks the ones you give.
 
@@ -54,16 +58,42 @@ Tray icon: left click = next desktop, right click = menu (shortcut groups, go to
 - **Keyboard shortcuts**: every shortcut that is on, with its keys, and *Open the full guide…* (the Help page).
 - **↻ Refresh**: reads the settings again, applies this desktop's icons, redraws the desktop, and opens the menu again with fresh lists.
 
-## Search box for shortcuts
+## Search box
 
-**Win+Alt+Space** (or **Search shortcuts…** in the tray menu) opens a small panel at the top middle of the screen. Type a few letters: the matching shortcuts show as you type, with their icons and where they are. **↑ ↓** choose, **Enter** or a click opens, **Esc** or a click elsewhere closes; the same keys again also close it.
+One panel at the top middle of the screen, with three tabs: **Shortcuts**, **Run** and **Desktops**. **Tab** goes to the next tab (Shift+Tab back), or click a tab. Each tab also has its own shortcut, and its own item in the tray menu.
+
+### Shortcuts tab
+
+**Win+Alt+Space** (or **Search shortcuts…** in the tray menu) opens the panel on this tab. Type a few letters: the matching shortcuts show as you type, with their icons and where they are. **↑ ↓** choose, **Enter** or a click opens, **Esc** or a click elsewhere closes; the same keys again also close it.
 
 - It searches the desktop, the shared Public desktop, your groups folder (with subfolders) and the Start menu (yours and everyone's). The first one found with a name wins.
 - Matching ignores case and accents. Best first: the name starts with what you typed, then a word starts with it, then it contains it, then its letters in order ("vsc" finds "Visual Studio Code"). Shortcuts you open often move up.
 - Empty box: your recently opened shortcuts, then the recently added ones.
-- `multi-desktop.exe --search` opens only the search box (to start it from another program or a shortcut).
+- **Ctrl+Enter** opens it as administrator.
+- `multi-desktop.exe --search` opens only the search box (to start it from another program or a shortcut); `--run` and `--desktops` open it on those tabs.
 
 Ctrl+Alt alone cannot be a shortcut (Windows needs a key with it), and on AZERTY it is AltGr, so the default is Win+Alt+Space; change it in Settings › Shortcuts.
+
+### Run tab
+
+**Win+Alt+Enter** (or **Run a program or script…** in the tray menu). Type a program or script name, then its arguments after a space, as in Win+R, but with suggestions:
+
+- **Commands you ran before** (the whole line, arguments included; kept in `run-history.json`, the 50 last).
+- **Your scripts**: `%APPDATA%\multi-desktop\scripts` (made the first time, with a read-me) and any folders you add to `run_folders` in `config.json`. Files: .bat .cmd .ps1 .py .pyw .vbs .js .exe .com .ahk, and shortcuts (.lnk .url). The row *Open my scripts folder* opens it.
+- **Programs on the PATH** (notepad, git, code, ping…), once you type something.
+- Text that matches no name can still run **as typed** (last row): Windows finds it like Win+R does (a full path, a web address, a program known to Windows).
+
+Keys: **→** at the end of the text puts the chosen name in the field, to add arguments. **Enter** runs. **Shift+Enter** runs in a console window that stays open (to read the output). **Ctrl+Enter** runs as administrator. A `.ps1` runs with PowerShell (not opened in Notepad); a script starts in its own folder, the rest in your user folder.
+
+### Desktops tab
+
+**Win+Alt+↓** (or **Desktops and windows…** in the tray menu). Every desktop with its number of open windows; *you are here* marks the one you are on, and it is chosen when the panel opens. Windows pinned to all desktops are in their own group at the end.
+
+- **→** (or a click on ▸) shows a desktop's windows under it, with their icons and program names; **←** hides them.
+- **Enter** or a click on a desktop goes there. On a window, it goes to that window's desktop and brings the window up (restored if minimized), wherever it is.
+- Typing filters: desktops whose name matches, and windows whose title or program matches (shown under their desktop), for example "chrome" or "invoice".
+
+Win+Alt+D is taken by Windows (date and time), so the default is Win+Alt+↓: ← and → already go between desktops, ↓ lists them.
 
 ## Shortcut groups
 

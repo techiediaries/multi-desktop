@@ -4,7 +4,7 @@ Backlog, in order: one item = one commit (and a release when it is a feature).
 The plan and the reasons are in `PLAN.md`. Each item says what it needs:
 *tests only* (cargo test / build, no screen), *desktop* (run the app on this PC), *owner* (a decision first).
 
-Done so far (v0.6.1): P0 spike, P1 core + tray, the label, settings window, groups menu (G1), tidy (G6a), icons per desktop, shortcuts in the tray menu, shortcuts per desktop (0.7.0).
+Done so far (v0.6.1): P0 spike, P1 core + tray, the label, settings window, groups menu (G1), tidy (G6a), icons per desktop, shortcuts in the tray menu, shortcuts per desktop (0.7.0), recent shortcuts + keys guide (0.10.0), search box (0.11.0), Run and Desktops tabs (0.12.0).
 
 ## Next
 
@@ -20,6 +20,9 @@ Done so far (v0.6.1): P0 spike, P1 core + tray, the label, settings window, grou
 - [ ] **T10 — Layouts and profiles** (P6): save desktops, names and each window's program and desktop; restore after a restart. *desktop*
 - [ ] **T11 — Polish** (P7): instant-switch option (#11), screen-edge switching, an installer (one exe + optional autostart). *desktop*
 - [ ] **T12 — Auto-sort rules** (G6b, last: it moves files on its own). *owner* (confirm before starting)
+
+- [ ] **T13 — Desktops tab: close a window** (Del on a window row asks it to close, WM_CLOSE) and move it to the desktop shown now (Ctrl+Enter). *desktop*
+- [ ] **T14 — Run tab: refresh PATH** without restarting the app (read PATH from the registry at each open). *tests only*
 
 ## Owner
 

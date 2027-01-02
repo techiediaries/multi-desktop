@@ -20,6 +20,8 @@ pub enum Action {
     GroupsMenu,
     ToggleIcons,
     Launcher,
+    Run,
+    Desktops,
 }
 
 /// (modifiers, virtual key)
@@ -123,6 +125,8 @@ pub fn bindings(h: &Hotkeys) -> Vec<(Action, String)> {
         (Action::GroupsMenu, &h.groups),
         (Action::ToggleIcons, &h.toggle_icons),
         (Action::Launcher, &h.launcher),
+        (Action::Run, &h.run),
+        (Action::Desktops, &h.desktops),
     ] {
         if !s.is_empty() {
             out.push((a, s.clone()));

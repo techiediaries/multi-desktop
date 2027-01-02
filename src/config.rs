@@ -29,6 +29,8 @@ pub struct Config {
     /// Desktop items kept for some desktops: file or folder name on the
     /// desktop → desktop ids. Not listed (or no live desktop) = everywhere.
     pub desktop_items: std::collections::BTreeMap<String, Vec<String>>,
+    /// More script folders for the Run tab (besides `scripts` in the data folder).
+    pub run_folders: Vec<String>,
     pub hotkeys: Hotkeys,
 }
 
@@ -53,6 +55,10 @@ pub struct Hotkeys {
     pub toggle_icons: String,
     /// Search box for shortcuts.
     pub launcher: String,
+    /// Search box on its Run tab (programs and scripts).
+    pub run: String,
+    /// Search box on its Desktops tab (desktops and their windows).
+    pub desktops: String,
 }
 
 impl Default for Config {
@@ -71,6 +77,7 @@ impl Default for Config {
             tidy: Default::default(),
             desktop_icons: Default::default(),
             desktop_items: Default::default(),
+            run_folders: Vec::new(),
             hotkeys: Hotkeys::default(),
         }
     }
@@ -95,6 +102,8 @@ impl Default for Hotkeys {
             groups: "win+alt+s".into(),
             toggle_icons: "win+alt+h".into(),
             launcher: "win+alt+space".into(),
+            run: "win+alt+enter".into(),
+            desktops: "win+alt+down".into(),
         }
     }
 }
